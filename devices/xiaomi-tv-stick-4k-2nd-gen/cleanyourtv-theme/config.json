@@ -17,5 +17,6 @@
   "clock_format": "24",
   "date_below_clock": true,
   "show_inputs_pill": false,
-  "module_cards": true
+  "module_cards": true,
+  "sky_intensity": 60
 }
