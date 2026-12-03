@@ -31,7 +31,65 @@ Display & Sound on the stick, checked 2026-12-03:
 - **Resolution** 1080p (60 Hz), saved as the preferred mode; **Match content frame rate** Never, so it stays at
   60 Hz for video too.
 - **Color format** RGB 12-bit (Dynamic range and color format).
-- **AISR** (Amlogic AI super resolution, upscales lower-resolution video) **on**, turned on 2026-12-03.
+- **AISR** (Amlogic AI super resolution, upscales lower-resolution video) **on**, turned on 2026-12-03. It is
+  kept by the firmware's own service, not in Android settings; once it was found off again 20 minutes later, so
+  check it after a firmware update or if video looks softer.
+- **Picture color mode: Use sRGB** on (Developer options). This display reports only its native color mode to
+  Android (`dumpsys SurfaceFlinger`: `ColorMode::NATIVE` is the only mode), so the switch has no visible effect
+  on this monitor; it applies on a screen that offers an sRGB mode.
+
+## Our stack
+
+| Part | What it does |
+|---|---|
+| [Material TV Launcher](https://github.com/0xRampey/material-tv-launcher), patched (`patches/material-tv-launcher/`) | Home: clock in the system's 12/24-hour format, weather with air quality, UV and humidity, a fixed six-app dock, Now Playing with controls and synced lyrics, All apps, the screensaver |
+| [Open-Meteo](https://open-meteo.com) + ipwho.is | Weather and air quality for the place found from the network's IP; no account or key |
+| [LRCLIB](https://lrclib.net) | Synced lyrics on Home and in the screensaver; no account or key |
+| [CleanYourTV](https://github.com/Gathin23/cleanyourtv)'s key helper (`InputKeyService`), patched (`patches/cleanyourtv/`) | Remote buttons: YouTube, Netflix, Prime Video → Vidio, Xiaomi TV+, APPS → All apps, hold Home → mute |
+| Sleep Timer, Quiet Hours, Bluetooth Connect | CleanYourTV add-ons; Sleep Timer puts the stick to standby when its timer runs out |
+| TV Hub | Live TV from an HLS playlist with its guide |
+| AdGuard DNS | Ad and tracker blocking, encrypted when it can be |
+| Debloat (`debloat.txt`) | 25 Xiaomi and Google packages disabled, not uninstalled |
+| Performance | Daily apps precompiled, video apps limited in the background, still Home and screensaver backgrounds, location scans off; memory left to Android (see Performance benchmarks) |
+
+## Performance benchmarks (stock vs. optimized)
+
+Same stick, same evening (2026-12-03, 23:48 to 00:13), same protocol for both columns: send Home, settle 10
+minutes at Home, then measure. **Stock** is the firmware's runtime state: Google TV launcher as Home, the 25
+debloated Xiaomi/Google packages enabled again (not the setup wizard), app compilation reset, Wi-Fi/BLE
+background scans on, no background limits. This setup's own apps stayed installed and its accessibility
+services stayed on, so the stock column is close to, but not exactly, a fresh box. **Optimized** is this setup
+as it is now. Uptime at the measurement: 4 h 30 min (stock), 4 h 43 min (optimized). Script `stockbench.sh`
+(kept outside this repo), results in `~/cleanyourtv/backup-afmu1/bench-20261203-2347.txt`.
+
+| Metric | Stock (out of the box) | Optimized (this setup) | Change |
+|---|---|---|---|
+| Free RAM at idle (`dumpsys meminfo`) | 573 MB | 570 MB | −3 MB (−0.6%), about equal |
+| ZRAM used (physical / swapped) | 104 / 437 MB | 135 / 512 MB | +30% / +17% |
+| Cached background processes | 7 | 12 | +5 |
+| Home idle CPU: system idle of 400% (`top`) | 374% | 370% | −4 points |
+| Home navigation, 3 right + 3 left (frames; p50 / p90; janky) | 93; 10 / 22 ms; 7.5% | 108; 13 / 20 ms; 3.7% | p50 +3 ms, p90 −2 ms; janky −3.8 points |
+| Home return latency (`am start -W` TotalTime, median of 3) | 138 ms | 67 ms | −71 ms (−51%) |
+| Cold start Netflix (run 1; run 2 in brackets) | 1,002 ms (638) | 913 ms (631) | −89 ms (−9%) |
+| Cold start YouTube (run 1; run 2 in brackets) | 1,242 ms (688) | 872 ms (556) | −370 ms (−30%) |
+| Cold start Spotify (run 1; run 2 in brackets) | 1,193 ms (658) | 1,069 ms (642) | −124 ms (−10%) |
+
+Notes:
+
+- **Free RAM did not go up.** Android counts cached processes in Free RAM, and the optimized stick kept more of
+  them (12 vs 7) because nothing caps them; that is what "leave memory to Android" means. More cached
+  processes also means more in ZRAM.
+- **Idle CPU:** neither launcher nor surfaceflinger was among the 5 busiest processes in either phase (each
+  under 1.5%). Before the launcher's still-backdrop change the same day, the animated Material backdrop
+  cost about 32% CPU in the launcher plus 26% in surfaceflinger at idle (measured at 23:30, uptime 4:02);
+  that is why the backgrounds are still now.
+- **Frames:** `dumpsys gfxinfo` of each Home app while moving focus 3 right and 3 left. Janky is the
+  deadline count; the legacy count was 24.7% (stock) and 7.4% (optimized).
+- **Home return:** from Settings back to Home; in both phases Home's task was already running and was brought
+  to the front. Individual runs: 241 / 138 / 111 ms (stock), 76 / 67 / 62 ms (optimized).
+- **Cold start:** `am force-stop`, then `am start -W`. The table uses the first run; the second run right
+  after it is faster in both phases (shared libraries already in the page cache), so it says less about
+  compilation.
 
 ## What is on the stick now
 
@@ -108,9 +166,10 @@ Display & Sound on the stick, checked 2026-12-03:
 - **Second accessibility service:** Sleep Timer adds `SleepService` next to the launcher's `InputKeyService`
   in `enabled_accessibility_services`; it only puts the stick to standby when the timer runs out.
 - **Screensaver:** Material's (`settings put secure screensaver_components com.rampey.materialtv/.Screensaver`,
-  since 2026-12-03): top left the clock (bold while lyrics show, a size smaller while music plays), the date and
-  the weather; below, while music plays, the song and its synced lyrics large. The generated wallpaper sits under
-  a dark veil. CleanYourTV's `ClockDream` is no longer used; Google's ambient screensaver is disabled.
+  since 2026-12-03): with nothing playing, the clock, date and weather centred; while music plays, the clock
+  (bold while lyrics show), date and weather move top left and the song and its synced lyrics show large. The
+  generated wallpaper is still (not animated) and sits under a dark veil. CleanYourTV's `ClockDream` is no
+  longer used; Google's ambient screensaver is disabled.
 - **DNS:** AdGuard DNS, encrypted (DNS-over-TLS) when it can be, plain AdGuard DNS when it can't. "My Home" uses
   a static IP (192.168.1.13/24, gateway 192.168.1.1) with DNS 1 `94.140.14.14` and DNS 2 `94.140.15.15`, and
   Private DNS is **Automatic**, so Android encrypts to those two servers and falls back to plain DNS on them.
@@ -131,20 +190,8 @@ Display & Sound on the stick, checked 2026-12-03:
     `"dock_opacity": 50`, because a theme push resets that on-TV choice.
   - Memory is left to Android: no RAM cleaners, app killers or process limits. Background processes: Android
     default (32 cached); a lower limit only causes cold starts.
-  - Before / after, at a similar uptime:
-
-    | | Before (54 min) | After (65–67 min) |
-    |---|---|---|
-    | Free RAM | 555 MB | 861 MB |
-    | Used RAM | 1,516 MB | 1,286 MB |
-    | ZRAM (physical / swapped) | 111 / 408 MB | 113 / 427 MB |
-    | Home: frames for 6 focus moves | 228 | 12 |
-    | Home p50 / p90 frame time | 25 / 32 ms | 28 / 28–29 ms |
-    | Home janky (legacy / deadline) | 72% / 6% (165 / 14 frames) | 0% / 50% (0 / 6 frames) |
-
-    The free RAM gain is mostly Netflix (216 MB) and MX Player (102 MB) having left memory by then, not these
-    changes. With animations off each focus move draws 2 frames instead of about 38. Each frame still takes
-    about 28 ms (the cinematic top is redrawn), which is why "deadline" janky is 6 of 12 frames.
+  - Measured numbers: [Performance benchmarks](#performance-benchmarks-stock-vs-optimized) above. An earlier
+    before/after table from 2026-12-03 was taken with CleanYourTV's launcher and no longer describes the stick.
 - **Kept on purpose:** YouTube, Netflix and its sign-in helper (`com.netflix.tokenmanager`), Xiaomi TV+
   (`com.mitv.tvhome.mitvplus`, re-enabled 2026-12-03), Google Assistant, Chromecast, Miracast / Mi screen
   share / Mi Connect, the phone remote, firmware updates, Play Store and Play Services, and all apps you
@@ -156,7 +203,8 @@ Display & Sound on the stick, checked 2026-12-03:
 ## Screenshots
 
 Home while Spotify plays: clock, date and weather (air quality over UV and humidity), the Now Playing card with
-lyrics, and the dock with TV Hub selected:
+controls and synced lyrics, and the dock with Netflix selected; the still background takes its colour from the
+selected app:
 
 ![Home screen](docs/home.png)
 
@@ -168,9 +216,13 @@ The Apps page (the remote's APPS button), without CleanYourTV's "Home":
 
 ![Apps page](docs/apps.png)
 
-The screensaver while music plays: bold clock, date and weather top left, the lyrics large, the wallpaper dimmed:
+The screensaver with nothing playing: the clock, date and weather centred over the dimmed still wallpaper:
 
 ![Screensaver](docs/screensaver.png)
+
+The screensaver while music plays: bold clock, date and weather top left, the song and its lyrics large:
+
+![Screensaver with lyrics](docs/screensaver-lyrics.png)
 
 ## Rebuild or reinstall
 
@@ -263,7 +315,8 @@ rebuild. The Weather card's own city: `latitude`, `longitude`, `place` in
 `patches/` holds this stick's changes as `git format-patch` files:
 
 - `material-tv-launcher/`: the APPS button, Ask fallback, Now Playing lyrics and controls, pinned dock order,
-  security fixes and clean tile focus. Apply on 0xRampey/material-tv-launcher `9d61f6f` with `git am`.
+  security fixes, clean tile focus, still backgrounds and the centred screensaver clock. Apply on
+  0xRampey/material-tv-launcher `9d61f6f` with `git am`.
 - `cleanyourtv/`: the `@<ms>` hold length for `hold:` remote keys. Apply on Gathin23/cleanyourtv `b3ba652`.
 
 ## AdGuard DNS

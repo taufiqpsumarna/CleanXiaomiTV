@@ -1,0 +1,188 @@
+From 2c5f4e6a54916d26eed53ddac736c78ff8b106f0 Mon Sep 17 00:00:00 2001
+From: Taufiq Permana <m.taufiq@acclime.com>
+Date: Thu, 3 Dec 2026 23:44:45 +0700
+Subject: [PATCH] Still backgrounds; screensaver clock centred without lyrics
+
+- Home's background shape no longer turns every frame: it kept launcher, surfaceflinger and the compositor at ~2/3 of a core while Home was up
+- Screensaver wallpaper stands still between its hourly changes
+- Screensaver clock, date and weather sit in the middle of the screen, and move to the top left while lyrics show
+---
+ src/com/rampey/materialtv/HomeActivity.java | 31 ++----------------
+ src/com/rampey/materialtv/Screensaver.java  | 36 +++++++++------------
+ 2 files changed, 19 insertions(+), 48 deletions(-)
+
+diff --git a/src/com/rampey/materialtv/HomeActivity.java b/src/com/rampey/materialtv/HomeActivity.java
+index 73bb45c..9bff3df 100644
+--- a/src/com/rampey/materialtv/HomeActivity.java
++++ b/src/com/rampey/materialtv/HomeActivity.java
+@@ -92,25 +92,6 @@ public class HomeActivity extends Activity {
+     private GradientDrawable backdrop;
+     private CookieDrawable cookie;
+     private ImageView shape;
+-    /**
+-     * The background shape drifts at 3 degrees a second, on every display frame (60 fps on a 60 Hz TV). It only runs
+-     * while Home is on screen; the shape is a hardware layer, so each frame just rotates a texture.
+-     */
+-    private long driftLast;
+-    private static final long DRIFT_FRAME_MS = 0;   // every display frame (60 fps on a 60 Hz TV)
+-    private boolean drifting;
+-    private final Runnable drift = new Runnable() {
+-        @Override public void run() {
+-            if (!drifting) return;
+-            long now = android.os.SystemClock.uptimeMillis();
+-            // Every display frame: 60 fps on a 60 Hz TV (owner choice; ~50% of one core, only while Home is up).
+-            if (driftLast == 0 || now - driftLast >= DRIFT_FRAME_MS) {
+-                if (driftLast > 0) shape.setRotation((shape.getRotation() + 0.003f * (now - driftLast)) % 360f);
+-                driftLast = now;
+-            }
+-            shape.postOnAnimation(this);
+-        }
+-    };
+     private final Runnable prebuildApps = new Runnable() {
+         @Override public void run() {
+             if (!HomeActivity.this.showingApps) fillApps();
+@@ -181,7 +162,7 @@ public class HomeActivity extends Activity {
+         }
+     };
+     private final Runnable refreshDock = () -> {
+-        if (drifting) fillDock();
++        if (HomeActivity.this.foreground) fillDock();
+     };
+ 
+     private void refreshDockSoon() {
+@@ -353,10 +334,6 @@ public class HomeActivity extends Activity {
+         if (showingApps) fillApps();
+         handler.removeCallbacks(tick);
+         handler.post(tick);
+-        drifting = true;
+-        driftLast = 0;
+-        shape.removeCallbacks(drift);
+-        shape.postOnAnimation(drift);
+         // Build the Apps page quietly once Home is showing, so opening it later is instant.
+         handler.removeCallbacks(prebuildApps);
+         handler.postDelayed(prebuildApps, 1500);
+@@ -374,8 +351,6 @@ public class HomeActivity extends Activity {
+         handler.removeCallbacks(tick);
+         handler.removeCallbacks(lyricTick);
+         // Nothing animates while another app is on screen: no CPU or GPU use in the background.
+-        drifting = false;
+-        shape.removeCallbacks(drift);
+         handler.removeCallbacks(prebuildApps);
+         if (colorAnimator != null) colorAnimator.end();
+         nav.stopAnimations();
+@@ -428,8 +403,8 @@ public class HomeActivity extends Activity {
+         backdrop = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{palette.surfaceBright, palette.surface});
+         root.setBackground(backdrop);
+ 
+-        // One Expressive "cookie" shape behind everything, drifting slowly and turning a little more when focus
+-        // moves. It sits on its own GPU layer, so each step only moves the layer; nothing is redrawn.
++        // One Expressive "cookie" shape behind everything, standing still: turning it on every frame kept the
++        // launcher, surfaceflinger and the compositor at about two thirds of a core while Home was up.
+         cookie = new CookieDrawable(palette.primaryContainer, 9, 0.08f);
+         ImageView big = new ImageView(this);
+         big.setImageDrawable(cookie);
+diff --git a/src/com/rampey/materialtv/Screensaver.java b/src/com/rampey/materialtv/Screensaver.java
+index e0c4d47..7fa6f6d 100644
+--- a/src/com/rampey/materialtv/Screensaver.java
++++ b/src/com/rampey/materialtv/Screensaver.java
+@@ -34,7 +34,7 @@ import java.util.Locale;
+  * still for hours.
+  */
+ public class Screensaver extends DreamService {
+-    private static final long FRAME_MS = 0;           // every display frame: 60 fps on a 60 Hz TV (owner choice)
++    // The wallpaper stands still between its hourly changes: redrawing it every frame cost a core for a dimmed backdrop.
+     private static final long PALETTE_EVERY = 60 * 60_000L;   // a new wallpaper every hour (owner choice)
+     private static final long LYRIC_MS = 200;
+ 
+@@ -46,7 +46,6 @@ public class Screensaver extends DreamService {
+     private LinearLayout weatherRow;
+     private double hue;
+     private long seed;
+-    private long last;
+     private boolean running;
+     private int minuteShift;
+     private Weather.Now shownWeather;
+@@ -57,18 +56,6 @@ public class Screensaver extends DreamService {
+     private float clockSize = 128;
+     private Typeface clockLight, clockBold;   // the clock turns bold while lyrics show
+ 
+-    private final Runnable drift = new Runnable() {
+-        @Override public void run() {
+-            if (!running) return;
+-            long now = SystemClock.uptimeMillis();
+-            if (last == 0 || now - last >= FRAME_MS) {
+-                scene.invalidate();
+-                last = now;
+-            }
+-            root.postOnAnimation(this);
+-        }
+-    };
+-
+     private final Runnable tick = new Runnable() {
+         @Override public void run() {
+             Date d = new Date();
+@@ -126,10 +113,8 @@ public class Screensaver extends DreamService {
+     @Override public void onDreamingStarted() {
+         super.onDreamingStarted();
+         running = true;
+-        last = 0;
+         lyricsKey = null;     // a restarted dream looks the song up again, which restarts the lyric ticker
+         minuteShift = 0;      // and asks for the weather at once
+-        root.postOnAnimation(drift);
+         handler.post(tick);
+         handler.postDelayed(shift, PALETTE_EVERY);
+     }
+@@ -137,7 +122,6 @@ public class Screensaver extends DreamService {
+     @Override public void onDreamingStopped() {
+         running = false;
+         handler.removeCallbacksAndMessages(null);
+-        root.removeCallbacks(drift);
+         super.onDreamingStopped();
+     }
+ 
+@@ -195,9 +179,7 @@ public class Screensaver extends DreamService {
+         LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+         sideLp.setMarginStart(dp(36));
+         header.addView(side, sideLp);
+-        FrameLayout.LayoutParams hl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.TOP);
+-        hl.setMargins(dp(72), dp(44), 0, 0);
+-        root.addView(header, hl);
++        root.addView(header, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+ 
+         // The middle and lower screen belong to the music: the song, the line being sung large, the next one below.
+         song = text(22, scene.accentColor, "'wght' 560, 'opsz' 24, 'ROND' 0");
+@@ -338,6 +320,7 @@ public class Screensaver extends DreamService {
+             lyric.setVisibility(View.GONE);
+             lyricNext.setVisibility(View.GONE);
+             clock.setTypeface(clockLight);
++            placeHeader(false);
+             return;
+         }
+         long pos = songState.getPosition()
+@@ -352,10 +335,23 @@ public class Screensaver extends DreamService {
+         lyricNext.setVisibility(next.trim().isEmpty() ? View.GONE : View.VISIBLE);
+         lyric.setVisibility(View.VISIBLE);
+         clock.setTypeface(clockBold);
++        placeHeader(true);
+         lyric.setAlpha(0.4f);
+         lyric.animate().alpha(1f).setDuration(250).start();
+     }
+ 
++    private boolean headerAtTop;
++
++    /** The clock block sits in the middle of the screen, and moves to the top left while lyrics show. */
++    private void placeHeader(boolean top) {
++        if (top == headerAtTop) return;
++        headerAtTop = top;
++        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) header.getLayoutParams();
++        lp.gravity = top ? Gravity.START | Gravity.TOP : Gravity.CENTER;
++        lp.setMargins(top ? dp(72) : 0, top ? dp(44) : 0, 0, 0);
++        header.setLayoutParams(lp);
++    }
++
+     private TextView text(float sp, int color, String axes) {
+         TextView t = new TextView(this);
+         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+-- 
+2.53.0
+
