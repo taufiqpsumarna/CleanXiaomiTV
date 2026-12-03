@@ -2,8 +2,8 @@
 # Rebuild and reinstall this stick's apps from this repo (Xiaomi TV Stick 4K 2nd gen, MiTV-AFMU1):
 #   launcher  the CleanXiaomiTV launcher as Home (Bandung weather by the clock), its key helper for the remote's
 #             YouTube / Netflix / Prime Video (opens Vidio) / Apps buttons, this stick's theme overlay (dock,
-#             prayer and athkar off) and the launcher's clock screensaver; the launcher script also reapplies
-#             AdGuard Private DNS (PRIVATE_DNS=off skips it)
+#             prayer and athkar off) and the launcher's clock screensaver; Private DNS is left alone (this stick
+#             uses AdGuard through its static Wi-Fi DNS and Private DNS Automatic, see README.md)
 #   apps      the Weather app from modules/ (Prayer Times and Channels are not used on this stick; TV Hub covers live TV)
 #   all       both (default)
 # Needs ADB on (Developer options) and the "Allow USB debugging?" prompt accepted once.
@@ -32,7 +32,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = launcher ]; then
   # run: Android switches the key helper off on each reinstall.
   # This launcher was disabled when CleanYourTV's cinematic one took Home; an install alone leaves it disabled.
   T "pm enable com.majnioui.cleanxiaomitv" || true
-  (cd launcher && INPUT_KEY_SERVICE=1 ./build-and-install.sh)
+  (cd launcher && INPUT_KEY_SERVICE=1 PRIVATE_DNS=off ./build-and-install.sh)
   tools/theme.sh "$HERE/theme"
   # Google's ambient screensaver (dreamx) is disabled on this stick, so the launcher's clock takes its place.
   T "settings put secure screensaver_components com.majnioui.cleanxiaomitv/com.gathin.tvhome.ClockDream; settings put secure screensaver_enabled 1"

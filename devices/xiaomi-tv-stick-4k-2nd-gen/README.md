@@ -33,19 +33,52 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
   guide, so the guide comes with it. TV Hub plays HLS only (no DASH, no DRM), hence the OTT variant. Many
   entries are unofficial restreams; only watch what you are allowed to.
 - **CleanYourTV add-ons** (from CleanYourTV's `addons/`, installed 2026-12-03): Sleep Timer
-  (`io.github.luyzfernando08.sleeptimer`), Quiet Hours (`io.github.maxhayim.quiethours`), Bluetooth Connect
-  (`com.gathin.btconnect`), Ad Blocking (`io.github.maxhayim.adblocking`), Smart Home
-  (`io.github.maxhayim.smarthome`) and Releases (`dev.mpauwels.releases`). Ad Blocking, Smart Home and Releases
-  are installed unconfigured (no server on this network) and open their own setup screen. To set them up later:
-  Ad Blocking: open the app, or `addons/ad-blocking/install.sh <json>` with
-  `{"kind": "adguard"|"pihole", "url": ...}`; it needs a Pi-hole or AdGuard Home on the LAN and does not work
-  with the public AdGuard DNS below. Smart Home: `addons/smart-home/install.sh <json>` with
-  `{"url": ..., "token": ...}`. Releases: `addons/releases/setup.sh` with a `servers.json` made from
-  `servers.example.json`. Keep those JSON files out of this repo.
+  (`io.github.luyzfernando08.sleeptimer`), Quiet Hours (`io.github.maxhayim.quiethours`) and Bluetooth Connect
+  (`com.gathin.btconnect`). Ad Blocking (`io.github.maxhayim.adblocking`), Smart Home
+  (`io.github.maxhayim.smarthome`) and Releases (`dev.mpauwels.releases`) were uninstalled on 2026-12-03: they
+  were never configured (no server on this network). To add them back: Ad Blocking:
+  `addons/ad-blocking/install.sh <json>` with `{"kind": "adguard"|"pihole", "url": ...}`; it needs a Pi-hole or
+  AdGuard Home on the LAN and does not work with the public AdGuard DNS below. Smart Home:
+  `addons/smart-home/install.sh <json>` with `{"url": ..., "token": ...}`. Releases: the build, push and
+  `pm install` lines under "Rebuild or reinstall", then `addons/releases/setup.sh` with a `servers.json` made
+  from `servers.example.json`. Keep those JSON files out of this repo.
 - **Second accessibility service:** Sleep Timer adds `SleepService` next to the launcher's `InputKeyService`
   in `enabled_accessibility_services`; it only puts the stick to standby when the timer runs out.
 - **Screensaver:** the launcher's clock (`ClockDream`); Google's ambient screensaver is disabled.
-- **DNS:** AdGuard Private DNS (`dns.adguard-dns.com`), blocks ads and trackers in most apps, not YouTube ads.
+- **DNS:** AdGuard DNS, encrypted (DNS-over-TLS) when it can be, plain AdGuard DNS when it can't. "My Home" uses
+  a static IP (192.168.1.13/24, gateway 192.168.1.1) with DNS 1 `94.140.14.14` and DNS 2 `94.140.15.15`, and
+  Private DNS is **Automatic**, so Android encrypts to those two servers and falls back to plain DNS on them.
+  It blocks ads and trackers in most apps, not YouTube ads. Set 2026-12-03, replacing Private DNS hostname
+  mode (`dns.adguard-dns.com`), which has no fallback: when AdGuard can't be reached, nothing resolves.
+  Cloudflare (1.1.1.1) or Google (8.8.8.8) can't be a fallback behind AdGuard: with encrypted DNS, Android
+  14 sends queries to whichever server already has a connection open, not in DNS 1 / DNS 2 order. With
+  `94.140.14.14` + `1.1.1.1` set, `doubleclick.net` came back unblocked from Cloudflare.
+- **Performance** (2026-12-03):
+  - Apps were precompiled with `pm bg-dexopt-job`. Before that every app ran in `verify` mode (no AOT code):
+    the stick is never idle long enough for Android's nightly compile job. Afterwards Home, YouTube, Netflix,
+    Vidio, Spotify and Xiaomi TV+ were all `speed-profile`, so none needed `pm compile -m speed -f`. Re-run it
+    after many app updates or a firmware update. It outlasts `tv.py`'s 120 s limit, so start it detached and
+    wait for `__DEXOPT_DONE__` in the log (about 3 minutes here):
+    `tools/tv.py 'setsid nohup sh -c "pm bg-dexopt-job > /data/local/tmp/dexopt.log 2>&1; echo __DEXOPT_DONE__ >> /data/local/tmp/dexopt.log" >/dev/null 2>&1 &'`,
+    then `tools/tv.py 'tail -n 3 /data/local/tmp/dexopt.log'` and remove the log.
+  - Launcher animations are off in `cleanyourtv-theme/config.json` (`"animations": false`). It also sets
+    `"dock_opacity": 50`, because a theme push resets that on-TV choice.
+  - Memory is left to Android: no RAM cleaners, app killers or process limits. Background processes: Android
+    default (32 cached); a lower limit only causes cold starts.
+  - Before / after, at a similar uptime:
+
+    | | Before (54 min) | After (65–67 min) |
+    |---|---|---|
+    | Free RAM | 555 MB | 861 MB |
+    | Used RAM | 1,516 MB | 1,286 MB |
+    | ZRAM (physical / swapped) | 111 / 408 MB | 113 / 427 MB |
+    | Home: frames for 6 focus moves | 228 | 12 |
+    | Home p50 / p90 frame time | 25 / 32 ms | 28 / 28–29 ms |
+    | Home janky (legacy / deadline) | 72% / 6% (165 / 14 frames) | 0% / 50% (0 / 6 frames) |
+
+    The free RAM gain is mostly Netflix (216 MB) and MX Player (102 MB) having left memory by then, not these
+    changes. With animations off each focus move draws 2 frames instead of about 38. Each frame still takes
+    about 28 ms (the cinematic top is redrawn), which is why "deadline" janky is 6 of 12 frames.
 - **Kept on purpose:** YouTube, Netflix and its sign-in helper (`com.netflix.tokenmanager`), Xiaomi TV+
   (`com.mitv.tvhome.mitvplus`, re-enabled 2026-12-03), Google Assistant, Chromecast, Miracast / Mi screen
   share / Mi Connect, the phone remote, firmware updates, Play Store and Play Services, and all apps you
@@ -89,6 +122,8 @@ addons/smart-home/install.sh           # add a config JSON to set Home Assistant
 tools/venv/bin/python -I tools/b64push.py addons/releases/app/build/outputs/apk/release/app-release.apk /data/local/tmp/addon.apk
 tools/venv/bin/python -I tools/tv.py 'pm install -r /data/local/tmp/addon.apk; rm -f /data/local/tmp/addon.apk'
 ```
+
+Ad Blocking, Smart Home and Releases are not on the stick now; run their lines only to bring them back.
 
 They are signed with this machine's debug key; an update built elsewhere needs `pm uninstall <package>` first.
 
@@ -140,8 +175,10 @@ rebuild. The Weather card's own city: `latitude`, `longitude`, `place` in
 
 ## AdGuard DNS
 
-Turn it off: `tools/tv.py 'settings put global private_dns_mode opportunistic'`, or Settings > Network &
-Internet > Private DNS > Automatic.
+Check it: `tools/tv.py 'ping -c1 doubleclick.net'` answers `127.0.0.1` (AdGuard's block) while it is on.
+Turn it off: Settings > Network & Internet > My Home > IP settings > **DHCP** (the router's DNS again).
+Private DNS stays Automatic. `devices/xiaomi-tv-stick-4k-2nd-gen/build-and-install.sh` leaves DNS alone
+(`PRIVATE_DNS=off`), so a rebuild does not put hostname mode back.
 
 ## Notes from this stick
 

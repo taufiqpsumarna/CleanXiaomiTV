@@ -18,5 +18,7 @@
   "date_below_clock": true,
   "show_inputs_pill": false,
   "module_cards": true,
-  "sky_intensity": 60
+  "sky_intensity": 60,
+  "animations": false,
+  "dock_opacity": 50
 }

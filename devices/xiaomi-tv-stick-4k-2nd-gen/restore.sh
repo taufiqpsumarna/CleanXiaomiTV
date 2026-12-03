@@ -26,6 +26,8 @@ T "cmd package set-home-activity --user 0 \$(cmd package resolve-activity --brie
 # AdGuard Private DNS off (the stick had no Private DNS set before; opportunistic is Android's default).
 T "settings put global private_dns_mode opportunistic"
 T "settings delete global private_dns_specifier"
+# The AdGuard IPs sit in the Wi-Fi network's static IP settings, which only the Settings screen can change.
+echo "Wi-Fi still uses a static IP with AdGuard DNS: Settings > Network & Internet > My Home > IP settings > DHCP."
 # Screensaver back to the firmware default (screensaver_components was unset before, so dreamx drew it).
 T "settings delete secure screensaver_components"
 
