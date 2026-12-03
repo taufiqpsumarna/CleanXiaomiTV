@@ -11,7 +11,8 @@
     "KEYCODE_BUTTON_7:com.vidio.android.tv",
     "KEYCODE_BUTTON_5:com.mitv.tvhome.mitvplus",
     "KEYCODE_HOME:home",
-    "hold:KEYCODE_HOME:mute@3000"
+    "hold:KEYCODE_HOME:mute",
+    "KEYCODE_ALL_APPS:action:com.rampey.materialtv.action.SHOW_APPS"
   ],
   "cinematic_home": true,
   "cinematic_dots": true,

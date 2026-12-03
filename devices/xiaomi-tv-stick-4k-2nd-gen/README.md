@@ -14,22 +14,32 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
 
 ## What is on the stick now
 
-- **Home screen:** CleanYourTV's launcher (`com.gathin.tvhome`) with its Google-TV-style cinematic layout: the
-  focused dock app's name large across the top in its colour, position dots, a dock band; greeting, 24-hour
-  clock and date top left. Dock: YouTube, Netflix, Vidio, Spotify. Its settings are in `cleanyourtv-theme/`.
-  This repo's launcher (weather by the clock, photo of the day) is installed but disabled; `build-and-install.sh`
-  and `theme/` here bring it back. To reinstall the cinematic one, from a CleanYourTV checkout: set
-  `latitude` -6.9175 and `longitude` 107.6191 (Bandung, for the time-of-day sky, `sky_intensity` 60) in
+- **Home screen:** [Material TV Launcher](https://github.com/0xRampey/material-tv-launcher) v0.1.5
+  (`com.rampey.materialtv`, since 2026-12-03): the six most-used apps, colours from the focused app, Now
+  Playing, an All apps page. Built from `~/material-tv-launcher`, branch `afmu1-apps-key`, with two local
+  patches: the action `com.rampey.materialtv.action.SHOW_APPS` opens the All apps page (for the remote's APPS
+  button), and the **Ask** tab opens Google Assistant (`ACTION_ASSIST`) while no Gemini key is set. Gemini voice
+  is off, and the remote's Assistant button stays Google Assistant (`voice_interaction_service` is katniss).
+  Signed with this machine's debug key, so an official release needs `pm uninstall com.rampey.materialtv` first.
+  Installed without its `HomeKeyService` (CleanYourTV's key helper owns the Home button, see below); set as Home
+  with `cmd package set-home-activity --user 0 com.rampey.materialtv/.HomeActivity`, plus notification access
+  (`cmd notification allow_listener com.rampey.materialtv/com.rampey.materialtv.MediaListener`) and usage access
+  (`cmd appops set com.rampey.materialtv GET_USAGE_STATS allow`). Rebuild:
+  `cd ~/material-tv-launcher && ANDROID_HOME=~/android-build/sdk JAVA_HOME=~/android-build/jdk ./build.sh`,
+  push `build/material-tv-launcher.apk` with `tools/b64push.py` and `pm install -r`.
+  CleanYourTV's cinematic launcher (`com.gathin.tvhome`) stays installed, not as Home: its key helper does the
+  remote buttons. Back to it: `cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity`. To
+  reinstall it, from a CleanYourTV checkout: set `latitude` -6.9175 and `longitude` 107.6191 in
   `launcher/app/src/main/res/values/config.xml`, then `tools/docker-build.sh && SKIP_BUILD=1 INPUT_KEY_SERVICE=1
-  STOCK_LAUNCHER=com.majnioui.cleanxiaomitv launcher/build-and-install.sh` and
-  `tools/theme.sh <this folder>/cleanyourtv-theme`.
-- **Remote buttons** (key helper, `INPUT_KEY_SERVICE=1`): YouTube opens YouTube, Netflix opens Netflix,
-  **Prime Video opens Vidio**, **TV (KEYCODE_BUTTON_5) opens Xiaomi TV+**, Apps opens Home. Set in
-  `cleanyourtv-theme/config.json` (and `theme/config.json` for this repo's launcher) → `app_keys`.
-  **Holding Home for 3 seconds mutes / unmutes** (`"hold:KEYCODE_HOME:mute@3000"`, with `"KEYCODE_HOME:home"`
-  so a tap still goes Home). The `@3000` hold length is a local patch to CleanYourTV's `RemoteKeys.java`
-  (`holdMs` / `holdTarget`, tested in `RemoteKeysTest`) in `~/cleanyourtv`, not upstream: a launcher built
-  without it waits only 0.5 s and then does nothing on a hold.
+  STOCK_LAUNCHER=com.majnioui.cleanxiaomitv launcher/build-and-install.sh` (it makes itself Home again) and
+  `tools/theme.sh <this folder>/cleanyourtv-theme`. This repo's launcher is installed but disabled.
+- **Remote buttons** (CleanYourTV's key helper, `com.gathin.tvhome/.InputKeyService`): YouTube opens YouTube,
+  Netflix opens Netflix, **Prime Video opens Vidio**, **Xiaomi TV+ opens Xiaomi TV+** (KEYCODE_BUTTON_5),
+  **APPS opens Material's All apps** (KEYCODE_ALL_APPS, scancode 216: the firmware itself only sends ALL_APPS to
+  its Settings app, which ignores it), a Home tap goes Home, and **holding Home for half a second mutes /
+  unmutes**. Set in `cleanyourtv-theme/config.json` → `app_keys` (`"hold:KEYCODE_HOME:mute"`). A hold can be
+  longer with `@<ms>` (`"...:mute@3000"`): a CleanYourTV patch, commit `6789c3b8` in `~/cleanyourtv`, not
+  upstream.
 - **Refresh rate stays at 60 Hz:** Display & Sound > Match content frame rate is **Never**
   (`settings put secure match_content_frame_rate 0`, was 2 "Always"), so video no longer switches the output to
   24/25/50 Hz. The resolution choice (1080p60 now) is untouched.
