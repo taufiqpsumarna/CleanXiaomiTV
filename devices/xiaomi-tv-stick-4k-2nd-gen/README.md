@@ -117,6 +117,20 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
 - **ADB is left on** (USB debugging, port 5555), at the owner's request. `ro.adb.secure` is `1`, so a new
   computer still needs the on-screen "Allow" prompt, but switch debugging off when you don't need it.
 
+## Screenshots
+
+Home, with Netflix selected in the dock:
+
+![Home screen](screenshots/home.png)
+
+The selected tile: 1.1× zoom and an outline, with no glow spilling past it:
+
+![Selected dock tile](screenshots/focus.png)
+
+The Apps page (the remote's APPS button):
+
+![Apps page](screenshots/apps.png)
+
 ## Rebuild or reinstall
 
 ```bash
@@ -202,6 +216,14 @@ Find a button's keycode with `tools/tv.py 'getevent -lt'` and a press. Installed
 geo-IP on 2026-12-03; one service said Cimahi next door), or the same keys in `theme/config.json` without a
 rebuild. The Weather card's own city: `latitude`, `longitude`, `place` in
 `modules/weather/src/main/res/values/config.xml`, or its **Change city** button on the TV.
+
+## Patches to upstream apps
+
+`patches/` holds this stick's changes as `git format-patch` files:
+
+- `material-tv-launcher/`: the APPS button, Ask fallback, Now Playing lyrics and controls, pinned dock order,
+  security fixes and clean tile focus. Apply on 0xRampey/material-tv-launcher `9d61f6f` with `git am`.
+- `cleanyourtv/`: the `@<ms>` hold length for `hold:` remote keys. Apply on Gathin23/cleanyourtv `b3ba652`.
 
 ## AdGuard DNS
 

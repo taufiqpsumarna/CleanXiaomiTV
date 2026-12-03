@@ -1,0 +1,51 @@
+From 72ab61f6be52a846713a0f949b4b539a19638d4c Mon Sep 17 00:00:00 2001
+From: Taufiq Permana <m.taufiq@acclime.com>
+Date: Thu, 3 Dec 2026 22:27:49 +0700
+Subject: [PATCH 3/4] Now Playing: focused controls no longer clipped, content
+ clear of the round ends
+
+- Card and row stop clipping to padding, so a 1.1x focused button draws whole instead of cut flat
+- More end padding and an indented lyrics block keep text and buttons inside the pill's rounded corners
+---
+ src/com/rampey/materialtv/HomeActivity.java | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/src/com/rampey/materialtv/HomeActivity.java b/src/com/rampey/materialtv/HomeActivity.java
+index a498c67..58d22fd 100644
+--- a/src/com/rampey/materialtv/HomeActivity.java
++++ b/src/com/rampey/materialtv/HomeActivity.java
+@@ -1102,7 +1102,8 @@ public class HomeActivity extends Activity {
+         // The card: the song row (art, words, controls) and, under it, the lyrics while the song has synced ones.
+         LinearLayout card = new LinearLayout(this);
+         card.setOrientation(LinearLayout.VERTICAL);
+-        card.setPadding(dp(12), dp(12), dp(14), dp(12));
++        // End padding clears the pill's round end and the 1.1× focus growth of the last button.
++        card.setPadding(dp(14), dp(12), dp(22), dp(12));
+         nowShape = new GradientDrawable();
+         // A pill while it is one row; with lyrics it keeps the same round ends on a taller card.
+         card.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
+@@ -1112,8 +1113,11 @@ public class HomeActivity extends Activity {
+ 
+         LinearLayout row = new LinearLayout(this);
+         row.setGravity(Gravity.CENTER_VERTICAL);
++        // A focused button grows 1.1×: let it draw past the row and the card's padding instead of being cut flat.
+         row.setClipChildren(false);
++        row.setClipToPadding(false);
+         card.setClipChildren(false);
++        card.setClipToPadding(false);
+         card.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+ 
+         nowArt = new ImageView(this);
+@@ -1172,7 +1176,8 @@ public class HomeActivity extends Activity {
+         // Lyrics: the line being sung, and the next one dimmed, under the song row.
+         lyricsBox = new LinearLayout(this);
+         lyricsBox.setOrientation(LinearLayout.VERTICAL);
+-        lyricsBox.setPadding(dp(6), dp(10), dp(6), dp(2));
++        // Indented past the card's rounded corners, with room under the last line.
++        lyricsBox.setPadding(dp(14), dp(10), dp(14), dp(8));
+         lyricsBox.setVisibility(View.GONE);
+         lyricNow = text("", 18, palette.onSurface, 640);   // TV title medium: readable from the sofa
+         lyricNow.setMaxLines(2);   // a long line wraps once rather than losing its end
+-- 
+2.53.0
+

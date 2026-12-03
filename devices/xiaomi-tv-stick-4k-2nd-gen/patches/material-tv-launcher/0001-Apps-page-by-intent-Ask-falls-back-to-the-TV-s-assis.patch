@@ -1,0 +1,77 @@
+From c6ef12341b6eeec1c94f2b139b82d72ad2bcd338 Mon Sep 17 00:00:00 2001
+From: Taufiq Permana <m.taufiq@acclime.com>
+Date: Thu, 3 Dec 2026 21:46:22 +0700
+Subject: [PATCH 1/4] Apps page by intent, Ask falls back to the TV's assistant
+
+- com.rampey.materialtv.action.SHOW_APPS opens Home on its Apps page, for a remote's Apps button mapped by a key helper
+- Ask opens ACTION_ASSIST (Google Assistant) unless a Gemini key is set and the launcher is the selected assistant
+---
+ AndroidManifest.xml                         |  6 ++++++
+ src/com/rampey/materialtv/HomeActivity.java | 14 ++++++++++++--
+ 2 files changed, 18 insertions(+), 2 deletions(-)
+
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 25dbc92..cb789f4 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -66,6 +66,12 @@
+                 <category android:name="android.intent.category.HOME" />
+                 <category android:name="android.intent.category.DEFAULT" />
+             </intent-filter>
++            <!-- The Apps page, for a remote's Apps button mapped by a key helper (the firmware sends ALL_APPS
++                 only to its own Settings app). -->
++            <intent-filter>
++                <action android:name="com.rampey.materialtv.action.SHOW_APPS" />
++                <category android:name="android.intent.category.DEFAULT" />
++            </intent-filter>
+         </activity>
+ 
+         <!-- Lets the home screen see which app is playing media (Now Playing card). Reads no notifications. -->
+diff --git a/src/com/rampey/materialtv/HomeActivity.java b/src/com/rampey/materialtv/HomeActivity.java
+index 8fe53cd..b4a9cf1 100644
+--- a/src/com/rampey/materialtv/HomeActivity.java
++++ b/src/com/rampey/materialtv/HomeActivity.java
+@@ -264,11 +264,15 @@ public class HomeActivity extends Activity {
+         }
+     };
+ 
++    /** Opens Home on its Apps page, for a remote's Apps button mapped by a key helper. */
++    static final String ACTION_SHOW_APPS = "com.rampey.materialtv.action.SHOW_APPS";
++
+     @Override protected void onCreate(Bundle state) {
+         super.onCreate(state);
+         liveHome = new java.lang.ref.WeakReference<>(this);
+         pm = getPackageManager();
+         setContentView(buildRoot());
++        if (ACTION_SHOW_APPS.equals(getIntent().getAction())) handler.post(this::showApps);
+     }
+ 
+     @Override protected void onResume() {
+@@ -324,7 +328,7 @@ public class HomeActivity extends Activity {
+ 
+     @Override protected void onNewIntent(Intent intent) {
+         super.onNewIntent(intent);
+-        showHome();
++        if (ACTION_SHOW_APPS.equals(intent.getAction())) showApps(); else showHome();
+     }
+ 
+ 
+@@ -424,8 +428,14 @@ public class HomeActivity extends Activity {
+                     if (index == 0) showHome();
+                     else if (index == 1) showApps();
+                     else if (index == 2) {
+-                        if (!AssistantSetup.hasKey(this) || !AssistService.showAssistant())
++                        // Gemini only when it has a key and is the selected assistant; otherwise the TV's own
++                        // assistant (Google Assistant), as the remote's Assistant button opens it.
++                        if (AssistantSetup.hasKey(this) && AssistService.showAssistant()) return;
++                        try {
++                            startActivity(new Intent(Intent.ACTION_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
++                        } catch (android.content.ActivityNotFoundException e) {
+                             startActivity(new Intent(this, TvControlActivity.class).putExtra("voice_setup", true));
++                        }
+                     } else launch(new Intent(this, TvControlActivity.class));
+                 });
+         nav.select(0);
+-- 
+2.53.0
+

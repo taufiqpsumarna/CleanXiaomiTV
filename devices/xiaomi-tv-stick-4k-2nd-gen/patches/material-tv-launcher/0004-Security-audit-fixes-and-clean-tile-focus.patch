@@ -1,0 +1,67 @@
+From c1a13733cd7b60ae662262c00b990c918b45d7c3 Mon Sep 17 00:00:00 2001
+From: Taufiq Permana <m.taufiq@acclime.com>
+Date: Thu, 3 Dec 2026 22:34:32 +0700
+Subject: [PATCH 4/4] Security audit fixes and clean tile focus
+
+- TvControlActivity is opened only by Home's explicit intents; exported=false stops other apps from opening the key, assistant and microphone dialogs
+- onNewIntent calls setIntent() and documents that the exported Home reads only the action
+- Tile focus: no elevation glow spilling into and past the ring; the clip outline follows the animated corners
+---
+ AndroidManifest.xml                         |  4 +++-
+ src/com/rampey/materialtv/HomeActivity.java | 13 ++++++++-----
+ 2 files changed, 11 insertions(+), 6 deletions(-)
+
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index cb789f4..8db3d45 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -43,9 +43,11 @@
+         android:extractNativeLibs="true"
+         android:theme="@style/HomeTheme">
+ 
++        <!-- Settings and the voice key entry: opened only by Home's own explicit intents, so not exported (another
++             app must not open the key, assistant or microphone dialogs). -->
+         <activity
+             android:name=".TvControlActivity"
+-            android:exported="true"
++            android:exported="false"
+             android:screenOrientation="landscape" />
+         <activity
+             android:name=".HomeActivity"
+diff --git a/src/com/rampey/materialtv/HomeActivity.java b/src/com/rampey/materialtv/HomeActivity.java
+index 58d22fd..6c989d6 100644
+--- a/src/com/rampey/materialtv/HomeActivity.java
++++ b/src/com/rampey/materialtv/HomeActivity.java
+@@ -337,6 +337,9 @@ public class HomeActivity extends Activity {
+ 
+     @Override protected void onNewIntent(Intent intent) {
+         super.onNewIntent(intent);
++        setIntent(intent);   // keep getIntent() current for a warm start, as onCreate reads it
++        // Exported (Home and launcher entry): only the action is read, never extras or data, and the one action
++        // anyone may send just shows the Apps page.
+         if (ACTION_SHOW_APPS.equals(intent.getAction())) showApps(); else showHome();
+     }
+ 
+@@ -808,14 +811,14 @@ public class HomeActivity extends Activity {
+             float scale = focused ? 1.10f : 1f;
+             ringFrame.animate().scaleX(scale).scaleY(scale)
+                     .setInterpolator(Motion.FAST_SPATIAL).setDuration(Motion.FAST_SPATIAL_MS).start();
+-            // A glow in the app's own color (TV focus guidance) instead of a dark shadow.
+-            card.setOutlineSpotShadowColor(palette.primary);
+-            card.setOutlineAmbientShadowColor(palette.primary);
+-            card.animate().translationZ(focused ? dp(14) : 0)
+-                    .setInterpolator(Motion.FAST_EFFECTS).setDuration(Motion.DEFAULT_EFFECTS_MS).start();
++            // Focus is the 1.1× scale and the ring. No elevation glow: its shadow spilled past the tile into the ring's
++            // clear gap and beyond the ring.
+             ObjectAnimator corners = ObjectAnimator.ofFloat(cardShape, "cornerRadius", cardShape.getCornerRadius(), focused ? radius * 0.62f : radius)
+                     .setDuration(Motion.FAST_SPATIAL_MS);
+             corners.setInterpolator(Motion.FAST_SPATIAL);
++            // The clip follows the drawable's outline, which Android doesn't refresh on its own: without this the
++            // banner kept the old round corners while the card's square-ish ones showed around them.
++            corners.addUpdateListener(a -> card.invalidateOutline());
+             corners.start();
+             ring.setCornerRadius((focused ? radius * 0.62f : radius) + dp(RING));
+             fadeRing(ring, focused);
+-- 
+2.53.0
+

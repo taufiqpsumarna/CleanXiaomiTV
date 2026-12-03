@@ -1,0 +1,106 @@
+From 6789c3b87713ec0bd326c388badb51a15c268724 Mon Sep 17 00:00:00 2001
+From: Taufiq Permana <m.taufiq@acclime.com>
+Date: Thu, 3 Dec 2026 21:28:48 +0700
+Subject: [PATCH] RemoteKeys: optional @<ms> hold length on hold: entries
+
+- "hold:KEYCODE_HOME:mute@3000" runs the hold after 3 s; a release before then is a tap
+- Clamped to HOLD_MS..10 s; a target whose @ suffix is not a number is kept whole
+- HomeKeyService's Settings-key hold check uses the same length
+- RemoteKeysTest covers the suffix, the clamps and an early release
+---
+ .../com/gathin/tvhome/HomeKeyService.java     |  2 +-
+ .../java/com/gathin/tvhome/RemoteKeys.java    | 25 +++++++++++++++----
+ .../com/gathin/tvhome/RemoteKeysTest.java     | 12 +++++++++
+ 3 files changed, 33 insertions(+), 6 deletions(-)
+
+diff --git a/launcher/app/src/main/java/com/gathin/tvhome/HomeKeyService.java b/launcher/app/src/main/java/com/gathin/tvhome/HomeKeyService.java
+index 8ec064c1..f29694d5 100644
+--- a/launcher/app/src/main/java/com/gathin/tvhome/HomeKeyService.java
++++ b/launcher/app/src/main/java/com/gathin/tvhome/HomeKeyService.java
+@@ -302,7 +302,7 @@ public class HomeKeyService extends AccessibilityService {
+         // The stock launcher handled the remote's Settings button; with it disabled the button does nothing.
+         if (settingsKey) {
+             RemoteKeys.handle(this, event, null, hold);
+-            boolean held = hold != null && event.getEventTime() - event.getDownTime() >= RemoteKeys.HOLD_MS;
++            boolean held = hold != null && event.getEventTime() - event.getDownTime() >= RemoteKeys.holdMs(hold);
+             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && !held) {
+                 Intent open = settingsPanel ? new Intent(this, QuickSettingsActivity.class)
+                         : SystemSettings.intent(this, Settings.ACTION_SETTINGS);
+diff --git a/launcher/app/src/main/java/com/gathin/tvhome/RemoteKeys.java b/launcher/app/src/main/java/com/gathin/tvhome/RemoteKeys.java
+index a4116641..cd785b34 100644
+--- a/launcher/app/src/main/java/com/gathin/tvhome/RemoteKeys.java
++++ b/launcher/app/src/main/java/com/gathin/tvhome/RemoteKeys.java
+@@ -30,7 +30,9 @@ import java.util.regex.Pattern;
+  * "KEYCODE_BUTTON_3:com.google.android.youtube.tv", or a scancode as "scan:490:com.wbd.hbomax". A "hold:"
+  * prefix makes an entry the long-press action instead: "hold:KEYCODE_BUTTON_8:org.xbmc.kodi" opens Kodi when
+  * that button is held for HOLD_MS, while the unprefixed entry still opens on a tap; "hold:scan:490:..." does
+- * the same for a scancode. One set of maps for both services; Android hands a key to every service that filters,
++ * the same for a scancode. A hold target may end in "@<ms>" for a longer hold: "hold:KEYCODE_HOME:mute@3000"
++ * mutes after three seconds, and a release before then is a tap.
++ * One set of maps for both services; Android hands a key to every service that filters,
+  * so both may call handle() for one event, and it answers each press once.
+  * A target of "input:<input id>" switches to that TV input (an HDMI port) instead of opening an app, a target
+  * of "inputs" opens the input switcher, for a remote whose source button sends a key Android does not map,
+@@ -273,9 +275,9 @@ final class RemoteKeys {
+                 press.hold = null;
+                 press.owners.clear();
+                 press.fired = true;
+-                first.accept(holdApp);
++                first.accept(holdTarget(holdApp));
+             };
+-            timer.post(press.hold, HOLD_MS);
++            timer.post(press.hold, holdMs(holdApp));
+         }
+ 
+         /** Drops this helper from every pending hold, cancelling a hold it was the last to own. */
+@@ -325,9 +327,22 @@ final class RemoteKeys {
+                 || (flags & XIAOMI_SHORT_MENU_FLAGS) == XIAOMI_SHORT_MENU_FLAGS;
+     }
+ 
+-    /** The app a mapped key opens: its hold entry after HOLD_MS, otherwise its normal one. */
++    /** The app a mapped key opens: its hold entry once held long enough, otherwise its normal one. */
+     static String target(String app, String holdApp, long heldMs) {
+-        return heldMs >= HOLD_MS && holdApp != null ? holdApp : app;
++        return holdApp != null && heldMs >= holdMs(holdApp) ? holdTarget(holdApp) : app;
++    }
++
++    /** How long a hold entry needs: its "@<ms>" suffix (HOLD_MS to 10 s), else HOLD_MS. */
++    static long holdMs(String holdApp) {
++        int at = holdApp == null ? -1 : holdApp.lastIndexOf('@');
++        if (at < 0 || !NUMERIC_KEY.matcher(holdApp.substring(at + 1)).matches()) return HOLD_MS;
++        return Math.max(HOLD_MS, Math.min(10_000L, Long.parseLong(holdApp.substring(at + 1))));
++    }
++
++    /** A hold entry's target without its "@<ms>" suffix. */
++    static String holdTarget(String holdApp) {
++        int at = holdApp == null ? -1 : holdApp.lastIndexOf('@');
++        return at > 0 && NUMERIC_KEY.matcher(holdApp.substring(at + 1)).matches() ? holdApp.substring(0, at) : holdApp;
+     }
+ 
+     /** The TV input id of an "input:<id>" target, e.g. "input:com.tcl.tvinput/.passthroughinput.TvPassThroughService/HW1413743104"; null for a package. */
+diff --git a/launcher/app/src/test/java/com/gathin/tvhome/RemoteKeysTest.java b/launcher/app/src/test/java/com/gathin/tvhome/RemoteKeysTest.java
+index 9d388d3c..1c14d156 100644
+--- a/launcher/app/src/test/java/com/gathin/tvhome/RemoteKeysTest.java
++++ b/launcher/app/src/test/java/com/gathin/tvhome/RemoteKeysTest.java
+@@ -144,6 +144,18 @@ public class RemoteKeysTest {
+         assertNull(RemoteKeys.target(null, "hold.app", 0));
+     }
+ 
++    @Test public void holdSuffixSetsItsOwnDuration() {
++        Map<Integer, String> holds = RemoteKeys.parseHoldAppKeys(Arrays.asList("hold:3:mute@3000"));
++        String hold = holds.get(3);   // KEYCODE_HOME
++        assertEquals(3000, RemoteKeys.holdMs(hold));
++        assertEquals("home", RemoteKeys.target("home", hold, 2999));   // released early: a tap
++        assertEquals("mute", RemoteKeys.target("home", hold, 3000));
++        assertEquals(RemoteKeys.HOLD_MS, RemoteKeys.holdMs("mute@10"));      // clamped up
++        assertEquals(10_000, RemoteKeys.holdMs("mute@99999"));               // clamped down
++        assertEquals("a.b@c", RemoteKeys.holdTarget("a.b@c"));               // not a duration: kept whole
++        assertEquals(RemoteKeys.HOLD_MS, RemoteKeys.holdMs("a.b@c"));
++    }
++
+     @Test public void inputsTargetKeptForAScancode() {
+         Map<Integer, String> scans = RemoteKeys.parseAppScancodes(Arrays.asList("scan:365:inputs"));
+         assertEquals(RemoteKeys.INPUTS, scans.get(365));
+-- 
+2.53.0
+
