@@ -26,6 +26,13 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
 - **Remote buttons** (key helper, `INPUT_KEY_SERVICE=1`): YouTube opens YouTube, Netflix opens Netflix,
   **Prime Video opens Vidio**, **TV (KEYCODE_BUTTON_5) opens Xiaomi TV+**, Apps opens Home. Set in
   `cleanyourtv-theme/config.json` (and `theme/config.json` for this repo's launcher) → `app_keys`.
+  **Holding Home for 3 seconds mutes / unmutes** (`"hold:KEYCODE_HOME:mute@3000"`, with `"KEYCODE_HOME:home"`
+  so a tap still goes Home). The `@3000` hold length is a local patch to CleanYourTV's `RemoteKeys.java`
+  (`holdMs` / `holdTarget`, tested in `RemoteKeysTest`) in `~/cleanyourtv`, not upstream: a launcher built
+  without it waits only 0.5 s and then does nothing on a hold.
+- **Refresh rate stays at 60 Hz:** Display & Sound > Match content frame rate is **Never**
+  (`settings put secure match_content_frame_rate 0`, was 2 "Always"), so video no longer switches the output to
+  24/25/50 Hz. The resolution choice (1080p60 now) is untouched.
 - **Cards:** Weather from `modules/`. Channels, WeTV, Vision+ and Disney+ were uninstalled on 2026-12-03 (live TV
   is in TV Hub).
 - **TV Hub** (`io.github.maxhayim.tvhub`, from CleanYourTV's `addons/tv-hub`) with dhanytv's HLS-only playlist
