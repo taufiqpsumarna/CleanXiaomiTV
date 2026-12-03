@@ -192,8 +192,13 @@ Private DNS stays Automatic. `devices/xiaomi-tv-stick-4k-2nd-gen/build-and-insta
   installed (which disables launcherx and sets Home), so RecoveryActivity never had a turn.
 - **Remote buttons** send KEYCODE_BUTTON_3 (YouTube), BUTTON_6 (Netflix) and BUTTON_7 (Prime Video)
   (`Vendor_2717_Product_32b9.kl`); with launcherx off they do nothing unless the key helper maps them.
-- **Volume:** holding Volume Up did nothing on the stick even before the key helper; the volume buttons likely
-  drive the TV over IR or HDMI-CEC, as on the Box S.
+- **Volume:** the stick drives an AOC monitor (no IR receiver, no HDMI-CEC volume) whose audio jack feeds the
+  speakers, so the stick's own HDMI volume is the only one there is. The remote's Volume buttons failed because
+  an infrared code was saved in the remote: Volume then goes out as infrared and never reaches the stick.
+  Fixed 2026-12-03 in Settings > Remotes & Accessories > Set up remote buttons > **Reset** > **Clear**; since
+  then Volume arrives as `KEY_VOLUMEUP` / `KEY_VOLUMEDOWN` over Bluetooth and changes the stick's volume.
+  **Don't run "Set up remote buttons" again**: it reads "AOC" from the monitor's EDID and loads AOC's
+  infrared code into the remote with no confirmation, which breaks Volume again (clear it the same way).
 - **The stick dozes:** after a while idle, port 5555 answers "No route to host" until the stick wakes (a ping or
   a remote press brings it back).
 - **Leave alone:** `com.xiaomi.android.tvsetup.partnercustomizer`, `mitv.service`, `com.droidlogic*`.
