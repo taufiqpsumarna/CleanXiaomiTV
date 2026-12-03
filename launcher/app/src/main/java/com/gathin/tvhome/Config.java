@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.graphics.Color;
 import android.util.Log;
+import android.view.KeyEvent;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -16,7 +17,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The launcher's settings: the values in res/values/config.xml, with an optional overlay read from
@@ -211,6 +214,32 @@ final class Config {
     /** Saves a switch from the Settings menu; it is read on the next {@link #load}. */
     static void setToggle(Context ctx, String key, boolean on) {
         toggles(ctx).edit().putBoolean(key, on).apply();
+    }
+
+    /**
+     * Remote buttons mapped to apps: config.xml's {@code app_keys}, replaced by the overlay's list when it has one.
+     * Each entry is {@code "KEYCODE_NAME:package"} or {@code "keycode:package"}; one without both halves, or whose
+     * key Android does not know, is skipped. Read by {@link InputKeyService} when it connects.
+     */
+    static Map<Integer, String> appKeys(Context ctx) {
+        List<String> entries = new ArrayList<>(Arrays.asList(ctx.getResources().getStringArray(R.array.app_keys)));
+        File dir = dir(ctx);
+        JSONObject json = read(dir != null ? new File(dir, FILE_NAME) : null);
+        if (json != null) entries = stringList(json, "app_keys", entries);
+        Map<Integer, String> out = new HashMap<>();
+        for (String entry : entries) {
+            int colon = entry.indexOf(':');
+            String key = colon > 0 ? entry.substring(0, colon).trim() : "";
+            String pkg = colon > 0 ? entry.substring(colon + 1).trim() : "";
+            int code = key.matches("\\d+") ? Integer.parseInt(key)
+                    : KeyEvent.keyCodeFromString(key.startsWith("KEYCODE_") ? key : "KEYCODE_" + key);
+            if (code <= KeyEvent.KEYCODE_UNKNOWN || pkg.isEmpty()) {
+                Log.w(TAG, "ignoring app_keys entry " + entry);
+                continue;
+            }
+            out.put(code, pkg);
+        }
+        return out;
     }
 
     /** Reads and parses the overlay; any problem means "no overlay", never a crash on the home screen. */

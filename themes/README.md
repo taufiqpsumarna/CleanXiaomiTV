@@ -25,6 +25,7 @@ is ignored, and a file that doesn't parse is ignored as a whole, so a theme can 
 |---|---|---|
 | `dock_apps` | list of package names | The dock row, in order; missing apps are skipped |
 | `hidden_apps` | list of package names | Never shown as tiles |
+| `app_keys` | list of `"KEYCODE_NAME:package"` | Remote buttons that open an app, read by `InputKeyService` (`INPUT_KEY_SERVICE=1`), e.g. `"KEYCODE_BUTTON_7:com.vidio.android.tv"` for a Xiaomi remote's Prime Video button; a number works in place of the name. Replaces `config.xml`'s list; an entry without a known key and a package is skipped |
 | `live_tv_package`, `live_tv_action` | string | The Live TV app and, if it has no leanback entry, the action to start it with |
 | `source_panel_service`, `source_panel_action` | string | The TV's own source panel, for sets with no TvInputManager |
 | `input_action` | string | Action sent with an HDMI/AV row's channel URI when nothing handles the standard `VIEW` (XGIMI: `com.xgimi.action.hdmiPlayer`) |

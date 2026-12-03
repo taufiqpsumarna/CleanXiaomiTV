@@ -18,9 +18,14 @@ export MSYS_NO_PATHCONV=1
 PKG=com.majnioui.cleanxiaomitv
 DIR=/sdcard/Android/data/$PKG/files
 tv() { "$PY" -I tv.py "$@"; }
+# Restart Home so it reads the overlay. The activity class keeps the com.gathin.tvhome namespace, so it is
+# spelled out (pkg/.MainActivity would name a class that does not exist). A force stop also takes the remote's
+# key helpers off the enabled accessibility list, so a helper that was on is written back afterwards (cleared
+# first: Android binds again only when the list changes).
+RESTART="s=\$(settings get secure enabled_accessibility_services); a=\$(settings get secure accessibility_enabled); am force-stop $PKG; case \"\$s\" in *$PKG*) settings put secure enabled_accessibility_services ''; settings put secure enabled_accessibility_services \"\$s\"; settings put secure accessibility_enabled \"\$a\" ;; esac; am start -n $PKG/com.gathin.tvhome.MainActivity >/dev/null"
 
 if [ "${1:-}" = --reset ]; then
-  tv "rm -f $DIR/config.json $DIR/wallpaper.jpg; am force-stop $PKG; am start -n $PKG/.MainActivity >/dev/null; echo reset" | tail -n 1
+  tv "rm -f $DIR/config.json $DIR/wallpaper.jpg; $RESTART; echo reset" | tail -n 1
   exit 0
 fi
 THEME="${THEME_ARG:?usage: theme.sh <theme folder> | --reset}"
@@ -35,5 +40,5 @@ if [ -f "$THEME/wallpaper.jpg" ]; then
 else
   tv "rm -f $DIR/wallpaper.jpg" >/dev/null
 fi
-tv "am force-stop $PKG; am start -n $PKG/.MainActivity >/dev/null; echo applied" | tail -n 1
+tv "$RESTART; echo applied" | tail -n 1
 echo "Theme $(basename "$THEME") is on the TV. Undo with: tools/theme.sh --reset"

@@ -124,6 +124,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** When the weather was last fetched (elapsedRealtime), successfully or not. */
     private long weatherAt = -WEATHER_MS;
     private boolean weatherLoading;
+    /** The last weather fetch failed; the next network that comes up retries it at once. */
+    private boolean weatherFailed;
     /** Prayer pill under the clock (home_prayer); switched from the Settings menu. */
     private boolean homePrayer;
     private String prayerLat, prayerLon;
@@ -180,11 +182,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private PopupWindow openPopup;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    /** Refreshes the network pill when the connection changes: at boot Wi-Fi often connects after Home is shown. */
+    /**
+     * Refreshes the network pill when the connection changes: at boot Wi-Fi often connects after Home is shown. A
+     * weather fetch that failed meanwhile (no network yet) is retried now.
+     */
     private final ConnectivityManager.NetworkCallback networkCallback = new ConnectivityManager.NetworkCallback() {
         @Override
         public void onAvailable(@NonNull Network network) {
-            handler.post(MainActivity.this::updateWifiLabel);
+            handler.post(() -> {
+                updateWifiLabel();
+                retryFailedWeather();
+            });
         }
 
         @Override
@@ -1088,6 +1096,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     // ---- weather --------------------------------------------------------------------------------
 
+    /** A fetch that failed for want of a network is retried as soon as one comes up. */
+    private void retryFailedWeather() {
+        if (!weatherFailed) return;
+        weatherAt = -WEATHER_MS;
+        updateWeather();
+    }
+
     /** Refreshes the weather line at most every 30 minutes, off the main thread. */
     private void updateWeather() {
         if (weatherUrl == null || weatherLoading) return;
@@ -1113,14 +1128,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     c.disconnect();
                 }
             } catch (Exception e) {
-                // Offline or the service is down: keep the last reading, retry in 5 minutes.
+                // Offline or the service is down: keep the last reading, retry on the next minute tick. At boot
+                // Home is up before Wi-Fi, and a fetch still in flight when the network arrives fails after it.
                 android.util.Log.w("tvhome", "weather: " + e);
             }
             final String result = text;
             handler.post(() -> {
                 weatherLoading = false;
+                weatherFailed = result == null;
                 if (result == null) {
-                    weatherAt -= WEATHER_MS - 5 * MINUTE_MS;
+                    weatherAt -= WEATHER_MS - MINUTE_MS;
                     return;
                 }
                 weather.setText(result);

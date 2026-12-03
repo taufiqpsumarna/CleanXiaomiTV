@@ -24,6 +24,11 @@
         <item>com.mitv.livetv</item>
     </string-array>
 
+    <!-- Remote buttons that open an app, read by InputKeyService (INPUT_KEY_SERVICE=1): "KEYCODE_NAME:package"
+         or "keycode:package", e.g. "KEYCODE_BUTTON_7:com.vidio.android.tv" for a Xiaomi remote's Prime Video
+         button. Checked before the built-in YouTube/Apps/Input keys; a theme's "app_keys" replaces this list. -->
+    <string-array name="app_keys" />
+
     <!-- The TV's Live TV / tuner app, offered at the end of the Inputs menu. Leave empty to omit. -->
     <string name="live_tv_package" translatable="false"></string>
 
