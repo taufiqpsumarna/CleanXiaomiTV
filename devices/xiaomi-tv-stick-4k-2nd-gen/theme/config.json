@@ -9,7 +9,8 @@
   "app_keys": [
     "KEYCODE_BUTTON_3:com.google.android.youtube.tv",
     "KEYCODE_BUTTON_6:com.netflix.ninja",
-    "KEYCODE_BUTTON_7:com.vidio.android.tv"
+    "KEYCODE_BUTTON_7:com.vidio.android.tv",
+    "KEYCODE_BUTTON_5:com.mitv.tvhome.mitvplus"
   ],
   "home_prayer": false,
   "dream_prayer": false,
