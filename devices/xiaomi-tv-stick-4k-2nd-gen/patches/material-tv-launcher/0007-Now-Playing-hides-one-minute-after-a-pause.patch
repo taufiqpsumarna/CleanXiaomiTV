@@ -1,0 +1,48 @@
+From 84d254068a902b95de1569e2fab80faefc82fb2e Mon Sep 17 00:00:00 2001
+From: Taufiq Permana <m.taufiq@acclime.com>
+Date: Thu, 3 Dec 2026 23:29:51 +0700
+Subject: [PATCH] Now Playing hides one minute after a pause
+
+- The card stays while music plays, one minute after a pause, and goes at once when the session ends
+---
+ src/com/rampey/materialtv/HomeActivity.java | 16 +++++++++++++---
+ 1 file changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/src/com/rampey/materialtv/HomeActivity.java b/src/com/rampey/materialtv/HomeActivity.java
+index 80b123c..73bb45c 100644
+--- a/src/com/rampey/materialtv/HomeActivity.java
++++ b/src/com/rampey/materialtv/HomeActivity.java
+@@ -1453,9 +1453,14 @@ public class HomeActivity extends Activity {
+         resumeRemembered();
+     };
+ 
++    /** A paused song keeps its card this long, then the card fades away. */
++    private static final long PAUSE_TIMEOUT_MS = 60_000L;
++    private long pausedSince;
++    private final Runnable pauseExpired = this::showNowPlaying;
++
+     /**
+-     * The card appears while a music app has a playing or paused session (Spotify, YouTube Music, ...), and fades
+-     * away when the app ends its session.
++     * The card appears while a music app plays (Spotify, YouTube Music, ...), stays one minute after a pause, and
++     * fades away then or as soon as the app ends its session.
+      */
+     private void showNowPlaying() {
+         MediaMetadata m = playing != null ? liveMeta : null;
+@@ -1466,7 +1471,12 @@ public class HomeActivity extends Activity {
+         if (active) remember(m, st);
+         else if (wasActive) freeze();
+         wasActive = active;
+-        boolean show = active;
++        handler.removeCallbacks(pauseExpired);
++        long now = System.currentTimeMillis();
++        if (!active || running) pausedSince = 0;
++        else if (pausedSince == 0) pausedSince = now;
++        boolean show = active && (running || now - pausedSince < PAUSE_TIMEOUT_MS);
++        if (show && !running) handler.postDelayed(pauseExpired, PAUSE_TIMEOUT_MS - (now - pausedSince));
+         if (!foreground || nowCard == null) return;
+         if (!show || showingApps) {
+             if (nowCard.getVisibility() == View.VISIBLE) {
+-- 
+2.53.0
+
