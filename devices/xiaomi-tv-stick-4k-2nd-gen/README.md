@@ -45,8 +45,8 @@ Display & Sound on the stick, checked 2026-12-03:
     the rest by use): Netflix, YouTube, Vidio, Xiaomi TV+, TV Hub, Spotify. Change it with
     `tools/tv.py 'printf "%s\n" com.netflix.ninja ... > /sdcard/Android/data/com.rampey.materialtv/files/dock.txt'`,
     then press Home;
-  - **Now Playing** appears while a music app (Spotify, YouTube Music, ...) is playing or paused, and fades away
-    when the app ends its session. Previous, Play/Pause, Next (Up from the dock lands on Play/Pause,
+  - **Now Playing** appears while a music app (Spotify, YouTube Music, ...) plays, stays one minute after a
+    pause, then fades away (at once when the app ends its session). Previous, Play/Pause, Next (Up from the dock lands on Play/Pause,
     Back returns to the dock);
   - **synced lyrics** under the song in the Now Playing card, from [LRCLIB](https://lrclib.net) (free, no key):
     only the title, artist, album and length are sent, once per song; a song LRCLIB doesn't know shows none;
@@ -54,8 +54,9 @@ Display & Sound on the stick, checked 2026-12-03:
     a short cross-slide;
   - **weather under the date** from [Open-Meteo](https://open-meteo.com) (free, no key), refreshed every 30
     minutes: temperature, air quality (US AQI, icon in the EPA colour) with UV index (WHO colour) and humidity
-    under it, then place, condition and the next rain within 12 hours. The place is `weather.txt` in the app's
-    files folder, `-6.9175,107.6191,Bandung`; without that file, the network's IP location (ipwho.is);
+    under it, then place, condition and the next rain within 12 hours. The place is **detected automatically**
+    from the network's public IP (ipwho.is, once per launcher start; it shows Bandung here). To pin a place, put
+    `latitude,longitude,name` (e.g. `-6.9175,107.6191,Bandung`) in `weather.txt` in the app's files folder;
   - **dock** tiles show only their artwork: no names under them and no playing equaliser;
   - **All apps** leaves out other home screens' own entries, so CleanYourTV's "Home" is not listed;
   - sizes and focus from Google's [TV design guide](https://developer.android.com/design/ui/tv): TV type scale
