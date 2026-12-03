@@ -1,7 +1,6 @@
 From 72ab61f6be52a846713a0f949b4b539a19638d4c Mon Sep 17 00:00:00 2001
 From: Taufiq Permana <m.taufiq@acclime.com>
 Date: Thu, 3 Dec 2026 22:27:49 +0700
-Subject: [PATCH 3/4] Now Playing: focused controls no longer clipped, content
  clear of the round ends
 
 - Card and row stop clipping to padding, so a 1.1x focused button draws whole instead of cut flat

@@ -1,7 +1,6 @@
 From c1a13733cd7b60ae662262c00b990c918b45d7c3 Mon Sep 17 00:00:00 2001
 From: Taufiq Permana <m.taufiq@acclime.com>
 Date: Thu, 3 Dec 2026 22:34:32 +0700
-Subject: [PATCH 4/4] Security audit fixes and clean tile focus
 
 - TvControlActivity is opened only by Home's explicit intents; exported=false stops other apps from opening the key, assistant and microphone dialogs
 - onNewIntent calls setIntent() and documents that the exported Home reads only the action

@@ -1,0 +1,1197 @@
+From a205ca6a447f5a20dc1c4a45a3cb861542391e9a Mon Sep 17 00:00:00 2001
+From: Taufiq Permana <m.taufiq@acclime.com>
+Date: Thu, 3 Dec 2026 23:14:40 +0700
+Subject: [PATCH 5/5] Clock, weather, Now Playing, dock and screensaver for the
+ AFMU1 stick
+
+- Clock follows the system 12/24-hour setting, changes on the minute with a GPU cross-slide; weights built off the main thread (the per-frame weight swell stuttered)
+- Weather under the date from Open-Meteo: temperature, AQI over UV and humidity with category-coloured icons, place, condition, next rain; place from weather.txt or IP
+- Now Playing shows only while music plays, fades two minutes after a pause; the remembered-item card is gone
+- Dock tiles show artwork only (no names, no equaliser); All apps hides other home screens' entries
+- Screensaver: clock (bold while lyrics show), date and weather top left; song and synced lyrics large below; wallpaper under a dark veil; 12/24-hour clock
+---
+ res/drawable/ic_air.xml                       |  11 +
+ res/drawable/ic_humidity.xml                  |   6 +
+ res/drawable/ic_uv.xml                        |  10 +
+ src/com/rampey/materialtv/EqualizerBadge.java |  47 ---
+ src/com/rampey/materialtv/HomeActivity.java   | 299 +++++++++++-------
+ src/com/rampey/materialtv/Screensaver.java    | 225 +++++++++++--
+ src/com/rampey/materialtv/Weather.java        | 275 ++++++++++++++++
+ 7 files changed, 672 insertions(+), 201 deletions(-)
+ create mode 100644 res/drawable/ic_air.xml
+ create mode 100644 res/drawable/ic_humidity.xml
+ create mode 100644 res/drawable/ic_uv.xml
+ delete mode 100644 src/com/rampey/materialtv/EqualizerBadge.java
+ create mode 100644 src/com/rampey/materialtv/Weather.java
+
+diff --git a/res/drawable/ic_air.xml b/res/drawable/ic_air.xml
+new file mode 100644
+index 0000000..571a92a
+--- /dev/null
++++ b/res/drawable/ic_air.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Air quality: three lines of wind. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="20dp" android:height="20dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round"
++        android:pathData="M3,8h10a3,3 0 1,0 -3,-3" />
++    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round"
++        android:pathData="M3,12h15a3,3 0 1,1 -3,3" />
++    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round"
++        android:pathData="M3,16h7" />
++</vector>
+diff --git a/res/drawable/ic_humidity.xml b/res/drawable/ic_humidity.xml
+new file mode 100644
+index 0000000..4f56493
+--- /dev/null
++++ b/res/drawable/ic_humidity.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Humidity: a drop. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="20dp" android:height="20dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:fillColor="#FFFFFFFF" android:pathData="M12,2.5C12,2.5 5,10.2 5,14.8a7,7 0 0,0 14,0C19,10.2 12,2.5 12,2.5z" />
++</vector>
+diff --git a/res/drawable/ic_uv.xml b/res/drawable/ic_uv.xml
+new file mode 100644
+index 0000000..180a405
+--- /dev/null
++++ b/res/drawable/ic_uv.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- UV index: a sun. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="20dp" android:height="20dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:fillColor="#FFFFFFFF" android:pathData="M12,7.5a4.5,4.5 0 1,1 0,9a4.5,4.5 0 1,1 0,-9z" />
++    <path android:fillColor="#FFFFFFFF" android:pathData="M11,1.5h2v3h-2z M11,19.5h2v3h-2z M1.5,11h3v2h-3z M19.5,11h3v2h-3z" />
++    <group android:pivotX="12" android:pivotY="12" android:rotation="45">
++        <path android:fillColor="#FFFFFFFF" android:pathData="M11,1.5h2v3h-2z M11,19.5h2v3h-2z M1.5,11h3v2h-3z M19.5,11h3v2h-3z" />
++    </group>
++</vector>
+diff --git a/src/com/rampey/materialtv/EqualizerBadge.java b/src/com/rampey/materialtv/EqualizerBadge.java
+deleted file mode 100644
+index 7167483..0000000
+--- a/src/com/rampey/materialtv/EqualizerBadge.java
++++ /dev/null
+@@ -1,47 +0,0 @@
+-package com.rampey.materialtv;
+-
+-import android.content.Context;
+-import android.graphics.Canvas;
+-import android.graphics.Paint;
+-import android.graphics.RectF;
+-import android.os.SystemClock;
+-import android.view.View;
+-
+-/** A tiny animated equalizer on the dock tile of the app that's playing. Animates only while shown. */
+-final class EqualizerBadge extends View {
+-    private final Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
+-    private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
+-    private final RectF r = new RectF();
+-    private final float d;
+-    private final long born = SystemClock.uptimeMillis();
+-
+-    EqualizerBadge(Context c) {
+-        super(c);
+-        d = c.getResources().getDisplayMetrics().density;
+-        pill.setColor(0xD9000000);
+-        bar.setColor(0xFFFFFFFF);
+-    }
+-
+-    void setColors(int background, int bars) {
+-        pill.setColor(background);
+-        bar.setColor(bars);
+-        invalidate();
+-    }
+-
+-    @Override protected void onDraw(Canvas canvas) {
+-        float w = getWidth(), h = getHeight();
+-        r.set(0, 0, w, h);
+-        canvas.drawRoundRect(r, h / 2, h / 2, pill);
+-        float t = (SystemClock.uptimeMillis() - born) / 1000f;
+-        float bw = 3.2f * d, gap = 2.6f * d, maxH = h * 0.56f;
+-        float x = (w - (3 * bw + 2 * gap)) / 2f, base = h / 2f + maxH / 2f;
+-        float[] speed = {7.1f, 5.3f, 8.7f}, offset = {0f, 1.7f, 3.1f};
+-        for (int i = 0; i < 3; i++) {
+-            float level = 0.3f + 0.7f * Math.abs((float) Math.sin(t * speed[i] / 2f + offset[i]));
+-            r.set(x, base - maxH * level, x + bw, base);
+-            canvas.drawRoundRect(r, bw / 2, bw / 2, bar);
+-            x += bw + gap;
+-        }
+-        if (isShown()) postInvalidateOnAnimation();
+-    }
+-}
+diff --git a/src/com/rampey/materialtv/HomeActivity.java b/src/com/rampey/materialtv/HomeActivity.java
+index 6c989d6..f1e7b85 100644
+--- a/src/com/rampey/materialtv/HomeActivity.java
++++ b/src/com/rampey/materialtv/HomeActivity.java
+@@ -122,7 +122,11 @@ public class HomeActivity extends Activity {
+     private GridLayout appsGrid;
+     private LinearLayout dock;
+     private TextView clock;
++    private TextView clockNext;   // the clock's second face: the new minute rolls in on it, then the two swap
+     private TextView date;
++    private LinearLayout weatherBox;
++    private TextView weatherNow, weatherAqi, weatherUv, weatherPlace;
++    private Weather.Now shownWeather;
+     private TextView focusTitle;
+     private ButtonGroup nav;
+ 
+@@ -153,7 +157,6 @@ public class HomeActivity extends Activity {
+     private int lyricIndex = -2;
+     private CharSequence lastAlbum;
+     private final Runnable lyricTick = this::tickLyrics;
+-    private final Map<String, EqualizerBadge> dockBadges = new HashMap<>();
+     private final Map<String, View> deviceDots = new HashMap<>();   // input id -> "on" dot
+     private final android.media.tv.TvInputManager.TvInputCallback inputCallback = new android.media.tv.TvInputManager.TvInputCallback() {
+         @Override public void onInputStateChanged(String inputId, int state) {
+@@ -226,41 +229,81 @@ public class HomeActivity extends Activity {
+         return 300;
+     }
+ 
++    /** Weights in steps of 20 (at most 10 a day), so the cache stays small. */
++    private static int clockBucket(int weight) {
++        return Math.round(weight / 20f) * 20;
++    }
++
+     private Typeface clockFont(int weight) {
+-        int w = Math.round(weight / 10f) * 10;
++        int w = clockBucket(weight);
+         Typeface t = clockFonts.get(w);
+         if (t == null) {
+-            try {
+-                t = new Typeface.Builder(getAssets(), "fonts/GoogleSansFlex.ttf")
+-                        .setFontVariationSettings("'wght' " + w + ", 'opsz' 48, 'ROND' 0").build();
+-            } catch (RuntimeException e) {
+-                t = font(300);
+-            }
++            t = buildClockFont(w);
+             clockFonts.put(w, t);
+         }
+         return t;
+     }
+ 
+-    /** A new minute: the old time lifts away, the new one settles in with a short weight swell. */
++    /** Reads the 3.7 MB variable font: safe off the main thread. */
++    private Typeface buildClockFont(int w) {
++        try {
++            return new Typeface.Builder(getAssets(), "fonts/GoogleSansFlex.ttf")
++                    .setFontVariationSettings("'wght' " + w + ", 'opsz' 48, 'ROND' 0").build();
++        } catch (RuntimeException e) {
++            return font(300);
++        }
++    }
++
++    private static final long CLOCK_MS = 450;
++
++    /**
++     * A new minute: the old time lifts away while the new one rises into place, both at once on GPU layers. A weight
++     * not built yet is built first on a background thread; building it during the change (the old per-frame weight
++     * swell built one per frame) is what made the change stutter.
++     */
+     private void changeClock(String time) {
+-        int base = clockWeight();
+-        clock.animate().alpha(0f).translationY(-dp(6)).setInterpolator(Motion.FAST_EFFECTS).setDuration(Motion.FAST_EFFECTS_MS)
+-                .withEndAction(() -> {
+-                    clock.setText(time);
+-                    clock.setTranslationY(dp(8));
+-                    clock.animate().alpha(1f).translationY(0).setInterpolator(Motion.DEFAULT_SPATIAL)
+-                            .setDuration(Motion.DEFAULT_SPATIAL_MS).start();
+-                    ValueAnimator swell = ValueAnimator.ofInt(base + 320, base).setDuration(700);
+-                    swell.setInterpolator(Motion.DEFAULT_SPATIAL);
+-                    swell.addUpdateListener(a -> clock.setTypeface(clockFont((int) a.getAnimatedValue())));
+-                    swell.start();
+-                }).start();
++        int w = clockBucket(clockWeight());
++        Typeface ready = clockFonts.get(w);
++        if (ready != null) {
++            rollClock(time, ready);
++            return;
++        }
++        new Thread(() -> {
++            Typeface built = buildClockFont(w);
++            handler.post(() -> {
++                clockFonts.put(w, built);
++                rollClock(time, built);
++            });
++        }, "clock-font").start();
++    }
++
++    private void rollClock(String time, Typeface face) {
++        if (time.contentEquals(clock.getText())) return;
++        TextView out = clock, in = clockNext;
++        out.animate().cancel();
++        in.animate().cancel();
++        in.setTypeface(face);
++        in.setText(time);
++        in.setAlpha(0f);
++        in.setTranslationY(dp(14));
++        in.setVisibility(View.VISIBLE);
++        out.animate().alpha(0f).translationY(-dp(14)).setInterpolator(Motion.DEFAULT_EFFECTS).setDuration(CLOCK_MS)
++                .withLayer().withEndAction(() -> out.setVisibility(View.GONE)).start();
++        in.animate().alpha(1f).translationY(0).setInterpolator(Motion.DEFAULT_EFFECTS).setDuration(CLOCK_MS)
++                .withLayer().start();
++        clock = in;
++        clockNext = out;
++    }
++
++    /** The system's 12/24-hour choice (Settings › System › Date & time). */
++    private String timePattern() {
++        return android.text.format.DateFormat.is24HourFormat(this) ? "HH:mm" : "h:mm";
+     }
+ 
+     private final Runnable tick = new Runnable() {
+         @Override public void run() {
+             Date now = new Date();
+-            String time = new SimpleDateFormat("h:mm", Locale.getDefault()).format(now);
++            String time = new SimpleDateFormat(timePattern(), Locale.getDefault()).format(now);
+             if (clock.getText().length() == 0) {
+                 clock.setText(time);
+                 clock.setTypeface(clockFont(clockWeight()));
+@@ -268,10 +311,30 @@ public class HomeActivity extends Activity {
+                 changeClock(time);
+             }
+             date.setText(new SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(now));
+-            handler.postDelayed(this, 15_000);
++            Weather.get(getExternalFilesDir(null), HomeActivity.this::showWeather);
++            // Just after the minute turns, so the clock changes on time (it used to check every 15 s, up to 15 s late).
++            handler.postDelayed(this, 60_000 - System.currentTimeMillis() % 60_000 + 20);
+         }
+     };
+ 
++    private void showWeather(Weather.Now w) {
++        if (w == shownWeather) return;
++        shownWeather = w;
++        int chipPx = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 15, getResources().getDisplayMetrics()));
++        weatherNow.setText(w.icon + "  " + w.temp + "\u00B0");
++        CharSequence aqi = w.aqiChip(this, chipPx, dp(17), 0), uv = w.uvHumidity(this, chipPx, dp(17), 0);
++        weatherAqi.setText(aqi);
++        weatherAqi.setVisibility(aqi.length() == 0 ? View.GONE : View.VISIBLE);
++        weatherUv.setText(uv);
++        weatherUv.setVisibility(uv.length() == 0 ? View.GONE : View.VISIBLE);
++        weatherPlace.setText(w.placeLine(android.text.format.DateFormat.is24HourFormat(this)));
++        if (weatherBox.getVisibility() != View.VISIBLE) {
++            weatherBox.setAlpha(0f);
++            weatherBox.setVisibility(View.VISIBLE);
++            weatherBox.animate().alpha(1f).setInterpolator(Motion.DEFAULT_EFFECTS).setDuration(CLOCK_MS).start();
++        }
++    }
++
+     /** Opens Home on its Apps page, for a remote's Apps button mapped by a key helper. */
+     static final String ACTION_SHOW_APPS = "com.rampey.materialtv.action.SHOW_APPS";
+ 
+@@ -427,12 +490,49 @@ public class HomeActivity extends Activity {
+ 
+         LinearLayout when = new LinearLayout(this);
+         when.setOrientation(LinearLayout.VERTICAL);
++        // Two faces in one cell: the minute change cross-slides between them. Tabular digits keep the width
++        // steady from minute to minute, so the weather beside it doesn't shift.
++        FrameLayout clockCell = new FrameLayout(this);
++        clockCell.setClipChildren(false);
+         clock = text("", 46, palette.onSurface, 300);
+-        clock.setIncludeFontPadding(false);
+-        when.addView(clock);
++        clockNext = text("", 46, palette.onSurface, 300);
++        for (TextView face : new TextView[]{clock, clockNext}) {
++            face.setIncludeFontPadding(false);
++            face.setFontFeatureSettings("'tnum'");
++            clockCell.addView(face, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
++        }
++        clockNext.setVisibility(View.GONE);
++        when.addView(clockCell);
+         date = text("", 15, palette.onSurfaceVariant, 500);
+         date.setPadding(dp(2), dp(2), 0, 0);
+         when.addView(date);
++
++        // The weather under the date: the temperature, beside it air quality with UV and humidity under it, then the
++        // place. Beside the clock there was no room before the Home/Apps buttons. Hidden until Open-Meteo answers.
++        weatherBox = new LinearLayout(this);
++        weatherBox.setOrientation(LinearLayout.VERTICAL);
++        weatherBox.setPadding(dp(2), dp(12), 0, 0);
++        LinearLayout now = new LinearLayout(this);
++        now.setOrientation(LinearLayout.HORIZONTAL);
++        now.setGravity(Gravity.CENTER_VERTICAL);
++        weatherNow = text("", 30, palette.onSurface, 300);
++        weatherNow.setIncludeFontPadding(false);
++        now.addView(weatherNow);
++        LinearLayout chips = new LinearLayout(this);
++        chips.setOrientation(LinearLayout.VERTICAL);
++        weatherAqi = text("", 15, palette.onSurfaceVariant, 500);
++        weatherUv = text("", 15, palette.onSurfaceVariant, 500);
++        chips.addView(weatherAqi);
++        chips.addView(weatherUv);
++        LinearLayout.LayoutParams chipsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        chipsLp.setMarginStart(dp(18));
++        now.addView(chips, chipsLp);
++        weatherBox.addView(now);
++        weatherPlace = text("", 15, palette.onSurfaceVariant, 500);
++        weatherPlace.setPadding(0, dp(4), 0, 0);
++        weatherBox.addView(weatherPlace);
++        weatherBox.setVisibility(View.GONE);
++        when.addView(weatherBox);
+         bar.addView(when, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.TOP));
+ 
+         nav = new ButtonGroup(this, font(600), palette,
+@@ -676,7 +776,6 @@ public class HomeActivity extends Activity {
+         }
+         dockKey = key;
+         dock.removeAllViews();
+-        dockBadges.clear();
+         deviceDots.clear();
+         warmPalettes(present);
+         int n = Math.max(1, present.size());
+@@ -693,16 +792,20 @@ public class HomeActivity extends Activity {
+             arrive(tile, i++);
+         }
+         if (!showingApps && dock.getChildCount() > 0) dock.getChildAt(0).requestFocus();
+-        updateBadges();
+     }
+ 
+     private void fillApps() {
++        // Another home screen's own entry (CleanYourTV's "Home") is left out: this launcher is Home. Matched by
++        // activity, so an app whose fallback home is another of its activities (Settings) keeps its tile.
++        Set<String> homes = new java.util.HashSet<>();
++        for (ResolveInfo info : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0))
++            homes.add(info.activityInfo.packageName + "/" + info.activityInfo.name);
+         Set<String> seen = new LinkedHashSet<>();
+         List<ResolveInfo> found = new ArrayList<>();
+         for (String category : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
+             for (ResolveInfo info : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(category), 0)) {
+                 String pkg = info.activityInfo.packageName;
+-                if (pkg.equals(getPackageName()) || !seen.add(pkg)) continue;
++                if (pkg.equals(getPackageName()) || homes.contains(pkg + "/" + info.activityInfo.name) || !seen.add(pkg)) continue;
+                 found.add(info);
+             }
+         }
+@@ -800,12 +903,14 @@ public class HomeActivity extends Activity {
+         ringFrame.addView(loader, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER));
+         card.setOnClickListener(v -> pressAndLaunch(ringFrame, loader, loaderShape, intent));
+ 
+-        TextView caption = text(label, inDock ? 15 : 14, palette.onSurfaceVariant, 560);
+-        caption.setGravity(Gravity.CENTER_HORIZONTAL);
+-        caption.setSingleLine(true);
+-        caption.setEllipsize(TextUtils.TruncateAt.END);
+-        caption.setPadding(0, dp(10), 0, 0);
+-        caption.setAlpha(inDock ? 0f : 0.85f);
++        // The Apps page names each tile; the dock shows only the artwork (the focused app's name is the big title).
++        TextView caption = inDock ? null : text(label, 14, palette.onSurfaceVariant, 560);
++        if (caption != null) {
++            caption.setGravity(Gravity.CENTER_HORIZONTAL);
++            caption.setSingleLine(true);
++            caption.setEllipsize(TextUtils.TruncateAt.END);
++            caption.setAlpha(0.85f);
++        }
+ 
+         card.setOnFocusChangeListener((v, focused) -> {
+             float scale = focused ? 1.10f : 1f;
+@@ -823,29 +928,23 @@ public class HomeActivity extends Activity {
+             ring.setCornerRadius((focused ? radius * 0.62f : radius) + dp(RING));
+             fadeRing(ring, focused);
+             if (inDock) shiftNeighbors(holder, focused);
+-            caption.animate().cancel();
+-            if (inDock && focused) {
+-                caption.setVisibility(View.VISIBLE);
+-                caption.animate().alpha(1f).setInterpolator(Motion.FAST_EFFECTS).setDuration(Motion.FAST_EFFECTS_MS).start();
+-            } else if (inDock) {
+-                caption.animate().alpha(0f).setInterpolator(Motion.FAST_EFFECTS).setDuration(Motion.FAST_EFFECTS_MS)
+-                        .withEndAction(() -> caption.setVisibility(View.GONE)).start();
+-            } else {
++            if (caption != null) {
++                caption.animate().cancel();
+                 caption.animate().alpha(focused ? 1f : 0.85f).setInterpolator(Motion.FAST_EFFECTS).setDuration(Motion.FAST_EFFECTS_MS).start();
++                caption.setTextColor(focused ? palette.onSurface : palette.onSurfaceVariant);
+             }
+-            caption.setTextColor(focused ? palette.onSurface : palette.onSurfaceVariant);
+             if (focused) onTileFocused(pkg, label, art);
+         });
+ 
+-        // Status lives under the tile, never on the artwork: an equalizer for the app that's playing, a green dot for
+-        // an HDMI device that's on. Focused, the name appears beside it.
++        // Under the tile: the name on the Apps page; in the dock only a green dot for an HDMI device that's on.
+         LinearLayout captionRow = new LinearLayout(this);
+         captionRow.setOrientation(LinearLayout.HORIZONTAL);
+         captionRow.setGravity(Gravity.CENTER);
+         captionRow.setClipChildren(false);
+-        caption.setPadding(0, 0, 0, 0);
+-        caption.setMaxWidth(w + dp(48) - dp(30));
+-        if (inDock) caption.setVisibility(View.GONE);
++        if (caption != null) {
++            caption.setMaxWidth(w + dp(48) - dp(30));
++            captionRow.addView(caption, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
++        }
+         if (inDock && device != null) {
+             View dot = new View(this);
+             GradientDrawable dotShape = new GradientDrawable();
+@@ -853,28 +952,16 @@ public class HomeActivity extends Activity {
+             dotShape.setColor(0xFF6DD58C);                 // Material green, tone 80: "on"
+             dot.setBackground(dotShape);
+             dot.setVisibility(View.GONE);
+-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(10), dp(10));
+-            dl.setMarginEnd(dp(8));
+-            captionRow.addView(dot, dl);
++            captionRow.addView(dot, new LinearLayout.LayoutParams(dp(10), dp(10)));
+             String inputId = pkg.substring("input:".length());
+             deviceDots.put(inputId, dot);
+             android.media.tv.TvInputManager tim = getSystemService(android.media.tv.TvInputManager.class);
+             if (tim != null) showDeviceState(inputId, tim.getInputState(inputId));
+         }
+-        if (inDock) {
+-            EqualizerBadge badge = new EqualizerBadge(this);
+-            badge.setVisibility(View.GONE);
+-            badge.setColors(0x00000000, 0xFFE6E1E5);
+-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(18), dp(22));
+-            bl.setMarginEnd(dp(6));
+-            captionRow.addView(badge, bl);
+-            dockBadges.put(pkg, badge);
+-        }
+-        captionRow.addView(caption, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+         holder.addView(ringFrame, new LinearLayout.LayoutParams(w + dp(2 * RING), h + dp(2 * RING)));
+-        // Fixed height so the dock never jumps; a little wider than the tile (negative margins keep the spacing) so a
+-        // name with a status mark beside it still fits.
+-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(w + dp(48), dp(32));
++        // Fixed height so the row never jumps; a little wider than the tile (negative margins keep the spacing) so a
++        // long name still fits. The dock's row only has room for the device dot.
++        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(w + dp(48), dp(inDock ? 12 : 32));
+         rl.topMargin = dp(8);
+         rl.leftMargin = -dp(24);
+         rl.rightMargin = -dp(24);
+@@ -1221,9 +1308,9 @@ public class HomeActivity extends Activity {
+         b.setImageTintList(ColorStateList.valueOf(focused ? palette.inverseOnSurface : palette.onSurface));
+     }
+ 
+-    /** Next or previous track on the playing session; a remembered item has no session, so its buttons are hidden. */
++    /** Next or previous track on the playing session. */
+     private void skip(boolean next) {
+-        if (playing == null || showingRemembered) return;
++        if (playing == null) return;
+         if (next) playing.getTransportControls().skipToNext();
+         else playing.getTransportControls().skipToPrevious();
+     }
+@@ -1334,26 +1421,6 @@ public class HomeActivity extends Activity {
+         }
+     }
+ 
+-    /** Show the equalizer badge on the dock tile of the app that's playing (if it's in the dock). */
+-    private void updateBadges() {
+-        PlaybackState st = playing != null ? playing.getPlaybackState() : null;
+-        String pkg = st != null && st.getState() == PlaybackState.STATE_PLAYING ? playing.getPackageName() : null;
+-        for (Map.Entry<String, EqualizerBadge> e : dockBadges.entrySet()) {
+-            boolean on = e.getKey().equals(pkg);
+-            EqualizerBadge b = e.getValue();
+-            if (on && b.getVisibility() != View.VISIBLE) {
+-                b.setAlpha(0f);
+-                b.setScaleX(0.6f);
+-                b.setScaleY(0.6f);
+-                b.setVisibility(View.VISIBLE);
+-                b.animate().alpha(1f).scaleX(1f).scaleY(1f).setInterpolator(Motion.FAST_SPATIAL).setDuration(Motion.FAST_SPATIAL_MS).start();
+-            } else if (!on && b.getVisibility() == View.VISIBLE) {
+-                b.animate().alpha(0f).setInterpolator(Motion.FAST_EFFECTS).setDuration(Motion.FAST_EFFECTS_MS)
+-                        .withEndAction(() -> b.setVisibility(View.GONE)).start();
+-            }
+-        }
+-    }
+-
+     // The last thing that played, kept after its app lets the session go (YouTube stops as soon as you leave it),
+     // with whatever the app gave us to get back to it: an item id/uri or the session's own activity when it posts
+     // one. When neither is exposed, restore the app's task and resume only its matching item and saved position.
+@@ -1371,7 +1438,7 @@ public class HomeActivity extends Activity {
+     private int lastState;
+     private float lastSpeed;
+     private long lastPosition, lastUpdateTime, lastDuration, lastSeenAt;
+-    private boolean wasActive, showingRemembered, sessionPlayFailed;
++    private boolean wasActive, sessionPlayFailed;
+     private MediaResume pendingResume;
+     private final Runnable expire = () -> {
+         forget();
+@@ -1386,6 +1453,15 @@ public class HomeActivity extends Activity {
+         resumeRemembered();
+     };
+ 
++    /** A paused song keeps its card this long, so a quick pause doesn't pull the controls away. */
++    private static final long PAUSE_GRACE_MS = 2 * 60_000L;
++    private long pausedSince;
++    private final Runnable pauseExpired = this::showNowPlaying;
++
++    /**
++     * The card appears only while something plays (Spotify, YouTube Music, ...), and fades away two minutes after
++     * a pause or as soon as the session ends.
++     */
+     private void showNowPlaying() {
+         MediaMetadata m = playing != null ? liveMeta : null;
+         PlaybackState st = playing != null ? liveState : null;
+@@ -1395,18 +1471,22 @@ public class HomeActivity extends Activity {
+         if (active) remember(m, st);
+         else if (wasActive) freeze();
+         wasActive = active;
+-        if (!foreground || nowCard == null) return;
+-        updateBadges();
+-        if (!active && !showingApps && lastPkg != null
+-                && System.currentTimeMillis() - lastSeenAt < REMEMBER_MS && launchIntent(lastPkg) != null) {
+-            showRemembered();
+-            hideLyrics();
+-            return;
++        handler.removeCallbacks(pauseExpired);
++        long now = System.currentTimeMillis();
++        if (active && !running) {
++            if (pausedSince == 0) pausedSince = now;
++        } else {
++            pausedSince = 0;
+         }
+-        showingRemembered = false;
+-        if (!active || showingApps) {
++        boolean show = active && (running || now - pausedSince < PAUSE_GRACE_MS);
++        if (show && !running) handler.postDelayed(pauseExpired, PAUSE_GRACE_MS - (now - pausedSince));
++        if (!foreground || nowCard == null) return;
++        if (!show || showingApps) {
+             if (nowCard.getVisibility() == View.VISIBLE) {
+-                nowCard.animate().alpha(0f).setDuration(200).withEndAction(() -> nowCard.setVisibility(View.GONE)).start();
++                // Focus on a control that is going away would be lost: hand it to the dock first.
++                if (nowCard.hasFocus() && dock.getChildCount() > 0) dock.getChildAt(0).requestFocus();
++                nowCard.animate().alpha(0f).translationY(dp(10)).setInterpolator(Motion.DEFAULT_EFFECTS)
++                        .setDuration(Motion.DEFAULT_EFFECTS_MS).withEndAction(() -> nowCard.setVisibility(View.GONE)).start();
+             }
+             hideLyrics();
+             return;
+@@ -1597,32 +1677,7 @@ public class HomeActivity extends Activity {
+         shownArt = lastArt;
+     }
+ 
+-    /** The remembered card: paused at where you left off; play brings that item back (see resumeRemembered). */
+-    private void showRemembered() {
+-        showingRemembered = true;
+-        nowTitle.setText(lastTitle != null ? lastTitle : "");
+-        nowArtist.setText(lastArtist != null ? lastArtist : appLabel(lastPkg));
+-        showArt();
+-        nowProgress.setVisibility(lastDuration > 0 ? View.VISIBLE : View.GONE);
+-        nowProgress.setState(rememberedPosition(), android.os.SystemClock.elapsedRealtime(), 0f, lastDuration, false);
+-        // Never fake it: the pause icon appears only once a session reports playing again (through showNowPlaying).
+-        nowButton.setImageResource(R.drawable.ic_play);
+-        nowPrevious.setVisibility(View.GONE);
+-        nowNext.setVisibility(View.GONE);
+-        styleNowPlaying();
+-        nowCard.animate().cancel();
+-        if (nowCard.getVisibility() != View.VISIBLE || nowCard.getAlpha() < 1f) {
+-            nowCard.setAlpha(1f);
+-            nowCard.setTranslationY(0);
+-            nowCard.setVisibility(View.VISIBLE);
+-        }
+-    }
+-
+     private void togglePlayback() {
+-        if (showingRemembered) {
+-            resumeRemembered();
+-            return;
+-        }
+         if (playing == null) return;
+         PlaybackState st = playing.getPlaybackState();
+         boolean running = st != null
+diff --git a/src/com/rampey/materialtv/Screensaver.java b/src/com/rampey/materialtv/Screensaver.java
+index 3ac85f1..e0c4d47 100644
+--- a/src/com/rampey/materialtv/Screensaver.java
++++ b/src/com/rampey/materialtv/Screensaver.java
+@@ -28,24 +28,34 @@ import java.util.Locale;
+ 
+ 
+ /**
+- * The launcher's screensaver: a large clock and date over generated Material You-style wallpapers (ShapeScene).
+- * Every hour a new palette and arrangement crossfades in. Shows the song if music plays.
+- * The clock block moves a little every minute so nothing sits still on the panel for hours.
++ * The launcher's screensaver: a large clock, the date and the weather (with air quality, UV and humidity) over generated
++ * Material You-style wallpapers (ShapeScene); while music plays, the song and its synced lyrics. Every hour a new
++ * palette and arrangement crossfades in, under a dark veil. Both blocks move a little every minute so nothing sits
++ * still for hours.
+  */
+ public class Screensaver extends DreamService {
+     private static final long FRAME_MS = 0;           // every display frame: 60 fps on a 60 Hz TV (owner choice)
+     private static final long PALETTE_EVERY = 60 * 60_000L;   // a new wallpaper every hour (owner choice)
++    private static final long LYRIC_MS = 200;
+ 
+     private final Handler handler = new Handler(Looper.getMainLooper());
+     private FrameLayout root;
+     private ShapeScene scene;
+-    private LinearLayout block;
+-    private TextView clock, date, song;
++    private LinearLayout header, music;   // top: clock, date, weather; middle: the song and its lyrics
++    private TextView clock, date, weather, aqi, uvHumidity, place, song, lyric, lyricNext;
++    private LinearLayout weatherRow;
+     private double hue;
+     private long seed;
+     private long last;
+     private boolean running;
+     private int minuteShift;
++    private Weather.Now shownWeather;
++    private PlaybackState songState;   // the playing session's last state, for the lyric position
++    private String lyricsKey;
++    private Lyrics.Synced lyrics;
++    private int lyricIndex = -2;
++    private float clockSize = 128;
++    private Typeface clockLight, clockBold;   // the clock turns bold while lyrics show
+ 
+     private final Runnable drift = new Runnable() {
+         @Override public void run() {
+@@ -62,21 +72,32 @@ public class Screensaver extends DreamService {
+     private final Runnable tick = new Runnable() {
+         @Override public void run() {
+             Date d = new Date();
+-            clock.setText(new SimpleDateFormat("h:mm", Locale.getDefault()).format(d));
++            clock.setText(new SimpleDateFormat(android.text.format.DateFormat.is24HourFormat(Screensaver.this) ? "HH:mm" : "h:mm",
++                    Locale.getDefault()).format(d));
+             date.setText(new SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(d));
+             updateSong();
+-            // Move the clock block slightly each minute (no fixed pixels on the panel for hours).
++            // Move both blocks slightly each minute (no fixed pixels on the panel for hours).
+             int m = (int) (System.currentTimeMillis() / 60_000L);
+             if (m != minuteShift) {
+                 minuteShift = m;
+-                float dx = dp(((m * 37) % 61) - 30), dy = dp(((m * 53) % 41) - 20);
+-                block.animate().translationX(dx).translationY(dy).setDuration(2400)
+-                        .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f)).start();
++                float dx = dp(((m * 37) % 41) - 20), dy = dp(((m * 53) % 25) - 12);
++                for (View v : new View[]{header, music}) {
++                    v.animate().translationX(dx).translationY(dy).setDuration(2400)
++                            .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f)).start();
++                }
++                Weather.get(getExternalFilesDir(null), Screensaver.this::showWeather);
+             }
+             handler.postDelayed(this, 1000 - (System.currentTimeMillis() % 1000) + 5);
+         }
+     };
+ 
++    private final Runnable lyricTick = new Runnable() {
++        @Override public void run() {
++            showLyric();
++            if (lyrics != null) handler.postDelayed(this, LYRIC_MS);
++        }
++    };
++
+     private final Runnable shift = new Runnable() {
+         @Override public void run() {
+             seed = seed * 6364136223846793005L + 1442695040888963407L;
+@@ -106,6 +127,8 @@ public class Screensaver extends DreamService {
+         super.onDreamingStarted();
+         running = true;
+         last = 0;
++        lyricsKey = null;     // a restarted dream looks the song up again, which restarts the lyric ticker
++        minuteShift = 0;      // and asks for the weather at once
+         root.postOnAnimation(drift);
+         handler.post(tick);
+         handler.postDelayed(shift, PALETTE_EVERY);
+@@ -124,25 +147,83 @@ public class Screensaver extends DreamService {
+         root.addView(new View(this));   // index 0 placeholder so scenes always sit under the clock
+         scene = sceneForNow();
+         root.addView(scene, 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
++        // A dark veil over the wallpaper: it stays dim at night in a dark room and the text reads first. New
++        // wallpapers go in just above the old one (see shift), so they stay under it.
++        View veil = new View(this);
++        veil.setBackgroundColor(0xB0000000);
++        root.addView(veil, 2, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+ 
+-        block = new LinearLayout(this);
+-        block.setOrientation(LinearLayout.VERTICAL);
+-        clock = text(160, scene.onColor, "'wght' 300, 'opsz' 48, 'ROND' 0");
++        // Top left: the clock, and beside it the date, the weather (temperature, air quality over UV and humidity)
++        // and the place.
++        clockLight = font("'wght' 300, 'opsz' 48, 'ROND' 0");
++        clockBold = font("'wght' 700, 'opsz' 48, 'ROND' 0");
++        clock = text(128, scene.onColor, null);
++        clock.setTypeface(clockLight);
+         clock.setIncludeFontPadding(false);
+         clock.setLetterSpacing(-0.01f);
+-        date = text(30, scene.mutedColor, "'wght' 560, 'opsz' 24, 'ROND' 0");
+-        date.setPadding(dp(6), dp(4), 0, 0);
++        clock.setFontFeatureSettings("'tnum'");
++        date = text(24, scene.mutedColor, "'wght' 560, 'opsz' 24, 'ROND' 0");
++        weather = text(24, scene.onColor, "'wght' 400, 'opsz' 24, 'ROND' 0");
++        weather.setIncludeFontPadding(false);
++        aqi = text(15, scene.mutedColor, "'wght' 500, 'opsz' 24, 'ROND' 0");
++        uvHumidity = text(15, scene.mutedColor, "'wght' 500, 'opsz' 24, 'ROND' 0");
++        LinearLayout chips = new LinearLayout(this);
++        chips.setOrientation(LinearLayout.VERTICAL);
++        chips.addView(aqi);
++        chips.addView(uvHumidity);
++        weatherRow = new LinearLayout(this);
++        weatherRow.setOrientation(LinearLayout.HORIZONTAL);
++        weatherRow.setGravity(Gravity.CENTER_VERTICAL);
++        weatherRow.setPadding(0, dp(8), 0, 0);
++        weatherRow.addView(weather);
++        LinearLayout.LayoutParams chipsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        chipsLp.setMarginStart(dp(18));
++        weatherRow.addView(chips, chipsLp);
++        weatherRow.setVisibility(View.GONE);
++        place = text(15, scene.mutedColor, "'wght' 500, 'opsz' 24, 'ROND' 0");
++        place.setPadding(0, dp(4), 0, 0);
++        place.setVisibility(View.GONE);
++        LinearLayout side = new LinearLayout(this);
++        side.setOrientation(LinearLayout.VERTICAL);
++        side.addView(date);
++        side.addView(weatherRow);
++        side.addView(place);
++        header = new LinearLayout(this);
++        header.setOrientation(LinearLayout.HORIZONTAL);
++        header.setGravity(Gravity.CENTER_VERTICAL);
++        header.addView(clock);
++        LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        sideLp.setMarginStart(dp(36));
++        header.addView(side, sideLp);
++        FrameLayout.LayoutParams hl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.TOP);
++        hl.setMargins(dp(72), dp(44), 0, 0);
++        root.addView(header, hl);
++
++        // The middle and lower screen belong to the music: the song, the line being sung large, the next one below.
+         song = text(22, scene.accentColor, "'wght' 560, 'opsz' 24, 'ROND' 0");
+-        song.setPadding(dp(6), dp(18), 0, 0);
+         song.setSingleLine(true);
+-        song.setMaxWidth(dp(560));
++        song.setMaxWidth(dp(820));
+         song.setEllipsize(android.text.TextUtils.TruncateAt.END);
+-        block.addView(clock);
+-        block.addView(date);
+-        block.addView(song);
+-        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.BOTTOM);
+-        bl.setMargins(dp(96), 0, 0, dp(84));
+-        root.addView(block, bl);
++        lyric = text(48, scene.onColor, "'wght' 650, 'opsz' 48, 'ROND' 0");
++        lyric.setPadding(0, dp(14), 0, 0);
++        lyric.setMaxLines(2);
++        lyric.setMaxWidth(dp(820));
++        lyric.setLineSpacing(0, 1.05f);
++        lyric.setEllipsize(android.text.TextUtils.TruncateAt.END);
++        lyricNext = text(28, scene.mutedColor, "'wght' 450, 'opsz' 24, 'ROND' 0");
++        lyricNext.setPadding(0, dp(12), 0, 0);
++        lyricNext.setSingleLine(true);
++        lyricNext.setMaxWidth(dp(820));
++        lyricNext.setEllipsize(android.text.TextUtils.TruncateAt.END);
++        music = new LinearLayout(this);
++        music.setOrientation(LinearLayout.VERTICAL);
++        for (TextView t : new TextView[]{song, lyric, lyricNext}) {
++            music.addView(t);
++            t.setVisibility(View.GONE);
++        }
++        FrameLayout.LayoutParams ml = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.BOTTOM);
++        ml.setMargins(dp(72), 0, 0, dp(72));
++        root.addView(music, ml);
+         return root;
+     }
+ 
+@@ -166,23 +247,42 @@ public class Screensaver extends DreamService {
+         return new ShapeScene(this, hue, light, seed);
+     }
+ 
+-    /** Glide the clock's colors to the new wallpaper's palette. */
++    /** Glide the text colors to the new wallpaper's palette. */
+     private void recolorText(ShapeScene next) {
+-        int c0 = clock.getCurrentTextColor(), d0 = date.getCurrentTextColor(), s0 = song.getCurrentTextColor();
++        TextView[] views = {clock, date, weather, aqi, uvHumidity, place, song, lyric, lyricNext};
++        int[] to = {next.onColor, next.mutedColor, next.onColor, next.mutedColor, next.mutedColor, next.mutedColor,
++                next.accentColor, next.onColor, next.mutedColor};
++        int[] from = new int[views.length];
++        for (int i = 0; i < views.length; i++) from[i] = views[i].getCurrentTextColor();
+         android.animation.ArgbEvaluator argb = new android.animation.ArgbEvaluator();
+         ValueAnimator a = ValueAnimator.ofFloat(0f, 1f).setDuration(2400);
+         a.addUpdateListener(an -> {
+             float t = (float) an.getAnimatedValue();
+-            clock.setTextColor((int) argb.evaluate(t, c0, next.onColor));
+-            date.setTextColor((int) argb.evaluate(t, d0, next.mutedColor));
+-            song.setTextColor((int) argb.evaluate(t, s0, next.accentColor));
++            for (int i = 0; i < views.length; i++) views[i].setTextColor((int) argb.evaluate(t, from[i], to[i]));
+         });
+         a.start();
+     }
+ 
+-    /** "♪ Title · Artist" while music plays (needs the Now Playing listener the launcher already uses). */
++    private void showWeather(Weather.Now w) {
++        if (w == shownWeather) return;
++        shownWeather = w;
++        int chipPx = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 15, getResources().getDisplayMetrics()));
++        weather.setText(w.icon + "  " + w.temp + "\u00B0");
++        CharSequence a = w.aqiChip(this, chipPx, dp(17), 0), u = w.uvHumidity(this, chipPx, dp(17), 0);
++        aqi.setText(a);
++        aqi.setVisibility(a.length() == 0 ? View.GONE : View.VISIBLE);
++        uvHumidity.setText(u);
++        uvHumidity.setVisibility(u.length() == 0 ? View.GONE : View.VISIBLE);
++        weatherRow.setVisibility(View.VISIBLE);
++        place.setText(w.placeLine(android.text.format.DateFormat.is24HourFormat(this)));
++        place.setVisibility(View.VISIBLE);
++    }
++
++    /** "♪ Title · Artist" while music plays (needs the Now Playing listener the launcher already uses), and its lyrics. */
+     private void updateSong() {
+         String line = "";
++        PlaybackState state = null;
++        MediaMetadata meta = null;
+         try {
+             MediaSessionManager m = getSystemService(MediaSessionManager.class);
+             for (MediaController c : m.getActiveSessions(new ComponentName(this, MediaListener.class))) {
+@@ -193,23 +293,84 @@ public class Screensaver extends DreamService {
+                 CharSequence artist = md.getText(MediaMetadata.METADATA_KEY_ARTIST);
+                 if (title == null) continue;
+                 line = "♪  " + title + (artist != null ? "  ·  " + artist : "");
++                state = st;
++                meta = md;
+                 break;
+             }
+         } catch (SecurityException ignored) {
+         }
+         song.setText(line);
+         song.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE);
++        // The clock steps down a size while music plays, so the lyrics hold the eye.
++        float clockSp = line.isEmpty() ? 128 : 96;
++        if (clockSp != clockSize) {
++            clockSize = clockSp;
++            clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, clockSp);
++        }
++        songState = state;
++        CharSequence title = meta != null ? meta.getText(MediaMetadata.METADATA_KEY_TITLE) : null;
++        CharSequence artist = meta != null ? meta.getText(MediaMetadata.METADATA_KEY_ARTIST) : null;
++        long duration = meta != null ? meta.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0;
++        if (title == null || artist == null || duration <= 0) {
++            lyricsKey = null;
++            lyrics = null;
++            showLyric();
++            return;
++        }
++        String key = Lyrics.key(title, artist, duration);
++        if (key.equals(lyricsKey)) return;
++        lyricsKey = key;
++        lyrics = null;
++        showLyric();
++        Lyrics.find(title, artist, meta.getText(MediaMetadata.METADATA_KEY_ALBUM), duration, found -> {
++            if (!running || !key.equals(lyricsKey)) return;   // the song changed or the screensaver closed meanwhile
++            lyrics = found;
++            lyricIndex = -2;
++            handler.removeCallbacks(lyricTick);
++            handler.post(lyricTick);
++        });
++    }
++
++    /** The line playing now, large, and the next one below it; hidden without synced lyrics. */
++    private void showLyric() {
++        if (lyrics == null || songState == null) {
++            lyricIndex = -2;
++            lyric.setVisibility(View.GONE);
++            lyricNext.setVisibility(View.GONE);
++            clock.setTypeface(clockLight);
++            return;
++        }
++        long pos = songState.getPosition()
++                + (long) ((SystemClock.elapsedRealtime() - songState.getLastPositionUpdateTime()) * songState.getPlaybackSpeed());
++        int i = lyrics.indexAt(pos);
++        if (i == lyricIndex) return;
++        lyricIndex = i;
++        String now = i >= 0 ? lyrics.lines[i] : "";
++        lyric.setText(now.trim().isEmpty() ? "♪" : now);
++        String next = i + 1 < lyrics.lines.length ? lyrics.lines[i + 1] : "";
++        lyricNext.setText(next);
++        lyricNext.setVisibility(next.trim().isEmpty() ? View.GONE : View.VISIBLE);
++        lyric.setVisibility(View.VISIBLE);
++        clock.setTypeface(clockBold);
++        lyric.setAlpha(0.4f);
++        lyric.animate().alpha(1f).setDuration(250).start();
+     }
+ 
+     private TextView text(float sp, int color, String axes) {
+         TextView t = new TextView(this);
+         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+         t.setTextColor(color);
++        Typeface face = axes == null ? null : font(axes);   // null: the caller sets its own
++        if (face != null) t.setTypeface(face);
++        return t;
++    }
++
++    private Typeface font(String axes) {
+         try {
+-            t.setTypeface(new Typeface.Builder(getAssets(), "fonts/GoogleSansFlex.ttf").setFontVariationSettings(axes).build());
+-        } catch (RuntimeException ignored) {
++            return new Typeface.Builder(getAssets(), "fonts/GoogleSansFlex.ttf").setFontVariationSettings(axes).build();
++        } catch (RuntimeException e) {
++            return null;
+         }
+-        return t;
+     }
+ 
+     private int dp(float v) {
+diff --git a/src/com/rampey/materialtv/Weather.java b/src/com/rampey/materialtv/Weather.java
+new file mode 100644
+index 0000000..958fe92
+--- /dev/null
++++ b/src/com/rampey/materialtv/Weather.java
+@@ -0,0 +1,275 @@
++package com.rampey.materialtv;
++
++import android.content.Context;
++import android.graphics.drawable.Drawable;
++import android.os.Handler;
++import android.os.Looper;
++import android.text.SpannableStringBuilder;
++import android.text.Spanned;
++import android.text.style.AbsoluteSizeSpan;
++import android.text.style.ForegroundColorSpan;
++import android.text.style.ImageSpan;
++
++import org.json.JSONArray;
++import org.json.JSONObject;
++
++import java.io.ByteArrayOutputStream;
++import java.io.File;
++import java.io.InputStream;
++import java.net.HttpURLConnection;
++import java.net.URL;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.util.Locale;
++import java.util.function.Consumer;
++
++/**
++ * The weather beside the clock, from Open-Meteo (open-meteo.com: free, no account or key): conditions, humidity and
++ * the next rain from its forecast API, the US air quality index and UV index from its air-quality API. The place
++ * comes from weather.txt in the app's files folder ("latitude,longitude,name"); without it, from the network's public
++ * IP (ipwho.is), once per run. Only coordinates are sent to Open-Meteo.
++ */
++final class Weather {
++    static final class Now {
++        final String place, condition, icon;
++        final int temp;
++        /** US AQI, UV index and relative humidity (%) now; -1 when unknown. */
++        final int aqi, uv, humidity;
++        /** "HH:mm" of the first hour of rain in the next 12 hours, or null. */
++        final String rainAt;
++
++        Now(String place, String condition, String icon, int temp, int aqi, int uv, int humidity, String rainAt) {
++            this.place = place;
++            this.condition = condition;
++            this.icon = icon;
++            this.temp = temp;
++            this.aqi = aqi;
++            this.uv = uv;
++            this.humidity = humidity;
++            this.rainAt = rainAt;
++        }
++
++        /** US EPA AQI category colors (good green to hazardous maroon, the last lightened to read on dark). */
++        int aqiColor() {
++            if (aqi <= 50) return 0xFF00E400;
++            if (aqi <= 100) return 0xFFFFFF00;
++            if (aqi <= 150) return 0xFFFF7E00;
++            if (aqi <= 200) return 0xFFFF0000;
++            if (aqi <= 300) return 0xFFB45CC0;
++            return 0xFFC0405A;
++        }
++
++        /** WHO UV index colors: low green, moderate yellow, high orange, very high red, extreme violet. */
++        int uvColor() {
++            if (uv <= 2) return 0xFF4EB400;
++            if (uv <= 5) return 0xFFF7E400;
++            if (uv <= 7) return 0xFFF85900;
++            if (uv <= 10) return 0xFFE8303A;
++            return 0xFF8E6BE0;
++        }
++
++        /** "Bandung · Partly cloudy · Rain 15:00" (or "3 PM" in 12-hour mode). */
++        String placeLine(boolean h24) {
++            String line = place.isEmpty() ? condition : place + " \u00B7 " + condition;
++            if (rainAt == null) return line;
++            int h = Integer.parseInt(rainAt.substring(0, 2));
++            return line + " \u00B7 Rain " + (h24 ? rainAt : (h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM"));
++        }
++
++        /**
++         * The air quality chip: an icon in the AQI category color and "AQI 140", or "" when unknown. Chips are drawn at
++         * chipPx in chipColor (0: the view's own text color, so a recolored view recolors them too).
++         */
++        CharSequence aqiChip(Context c, int chipPx, int iconPx, int chipColor) {
++            SpannableStringBuilder b = new SpannableStringBuilder();
++            if (aqi >= 0) chip(c, b, R.drawable.ic_air, aqiColor(), "AQI " + aqi, chipPx, iconPx, chipColor);
++            return b;
++        }
++
++        /** The line under it: UV (icon in its WHO color) and humidity (a water-blue drop), or "" when neither is known. */
++        CharSequence uvHumidity(Context c, int chipPx, int iconPx, int chipColor) {
++            SpannableStringBuilder b = new SpannableStringBuilder();
++            if (uv >= 0) chip(c, b, R.drawable.ic_uv, uvColor(), "UV " + uv, chipPx, iconPx, chipColor);
++            if (humidity >= 0) chip(c, b, R.drawable.ic_humidity, 0xFF7FC8F8, humidity + "%", chipPx, iconPx, chipColor);
++            return b;
++        }
++
++        private static void chip(Context c, SpannableStringBuilder b, int iconRes, int tint, String text,
++                                 int chipPx, int iconPx, int textColor) {
++            int start = b.length();
++            String gap = start == 0 ? "" : "    ";
++            b.append(gap).append("\uFFFC ").append(text);
++            Drawable d = c.getDrawable(iconRes).mutate();
++            d.setTint(tint);
++            d.setBounds(0, 0, iconPx, iconPx);
++            int at = start + gap.length();
++            b.setSpan(new ImageSpan(d, ImageSpan.ALIGN_BASELINE), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
++            b.setSpan(new AbsoluteSizeSpan(chipPx), start, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
++            if (textColor != 0) {
++                b.setSpan(new ForegroundColorSpan(textColor), start, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
++            }
++        }
++    }
++
++    private static final String AGENT = "MaterialTVLauncher (https://github.com/0xRampey/material-tv-launcher)";
++    private static final long FRESH_MS = 30 * 60_000L;
++    private static Now last;
++    private static long lastAt;
++    private static boolean busy;
++    private static double[] ipPlace;
++    private static String ipName;
++
++    private Weather() {
++    }
++
++    /** Calls back on the main thread with the weather, or not at all when it can't be had. Fresh answers are reused. */
++    static void get(File filesDir, Consumer<Now> done) {
++        if (last != null && System.currentTimeMillis() - lastAt < FRESH_MS) {
++            done.accept(last);
++            return;
++        }
++        if (busy) return;
++        busy = true;
++        new Thread(() -> {
++            Now now = null;
++            try {
++                now = fetch(filesDir);
++            } catch (Exception ignored) {
++                // Offline or a bad answer: keep the old weather, try again on the next check.
++            }
++            Now result = now;
++            new Handler(Looper.getMainLooper()).post(() -> {
++                busy = false;
++                if (result == null) return;
++                last = result;
++                lastAt = System.currentTimeMillis();
++                done.accept(result);
++            });
++        }, "weather").start();
++    }
++
++    private static Now fetch(File filesDir) throws Exception {
++        double lat, lon;
++        String place;
++        String[] fixed = fixedPlace(filesDir);
++        if (fixed != null) {
++            lat = Double.parseDouble(fixed[0].trim());
++            lon = Double.parseDouble(fixed[1].trim());
++            place = fixed[2].trim();
++        } else {
++            if (ipPlace == null) {
++                JSONObject ip = new JSONObject(request("https://ipwho.is/?fields=success,latitude,longitude,city"));
++                if (!ip.optBoolean("success")) return null;
++                ipPlace = new double[]{ip.getDouble("latitude"), ip.getDouble("longitude")};
++                ipName = ip.optString("city", "");
++            }
++            lat = ipPlace[0];
++            lon = ipPlace[1];
++            place = ipName;
++        }
++        JSONObject json = new JSONObject(request(String.format(Locale.ROOT,
++                "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
++                        + "&current=temperature_2m,relative_humidity_2m,weather_code,is_day&hourly=weather_code"
++                        + "&timezone=auto&forecast_days=2",
++                lat, lon)));
++        JSONObject current = json.getJSONObject("current");
++        int code = current.getInt("weather_code");
++        boolean day = current.optInt("is_day", 1) == 1;
++        int aqi = -1, uv = -1;
++        try {
++            JSONObject air = new JSONObject(request(String.format(Locale.ROOT,
++                    "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f"
++                            + "&current=us_aqi,uv_index&timezone=auto", lat, lon))).getJSONObject("current");
++            if (!air.isNull("us_aqi")) aqi = air.getInt("us_aqi");
++            if (!air.isNull("uv_index")) uv = (int) Math.round(air.getDouble("uv_index"));
++        } catch (Exception ignored) {
++            // The weather still shows without its air quality and UV chips.
++        }
++        int humidity = current.isNull("relative_humidity_2m") ? -1 : current.getInt("relative_humidity_2m");
++        return new Now(place, condition(code), icon(code, day), (int) Math.round(current.getDouble("temperature_2m")),
++                aqi, uv, humidity, rain(json.getJSONObject("hourly"), current.getString("time"), code));
++    }
++
++    /** weather.txt: "latitude,longitude,name" on its first non-comment line, or null. */
++    private static String[] fixedPlace(File filesDir) {
++        if (filesDir == null) return null;
++        File file = new File(filesDir, "weather.txt");
++        if (!file.isFile()) return null;
++        try {
++            for (String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
++                line = line.trim();
++                if (line.isEmpty() || line.startsWith("#")) continue;
++                String[] parts = line.split(",", 3);
++                return parts.length == 3 ? parts : null;
++            }
++        } catch (java.io.IOException ignored) {
++        }
++        return null;
++    }
++
++    /** "HH:mm" of the first rainy hour after now (within 12 hours) when it isn't raining yet, else null. */
++    private static String rain(JSONObject hourly, String nowTime, int nowCode) throws Exception {
++        if (rainy(nowCode)) return null;
++        JSONArray times = hourly.getJSONArray("time"), codes = hourly.getJSONArray("weather_code");
++        String hour = nowTime.length() >= 13 ? nowTime.substring(0, 13) : nowTime;
++        int start = -1;
++        for (int i = 0; i < times.length(); i++) {
++            if (times.getString(i).startsWith(hour)) {
++                start = i;
++                break;
++            }
++        }
++        if (start < 0) return null;
++        for (int i = start + 1; i <= start + 12 && i < times.length(); i++) {
++            if (rainy(codes.getInt(i))) return times.getString(i).substring(11, 16);
++        }
++        return null;
++    }
++
++    private static boolean rainy(int code) {
++        return (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
++    }
++
++    /** WMO weather code to words. */
++    private static String condition(int code) {
++        if (code == 0) return "Clear";
++        if (code <= 2) return "Partly cloudy";
++        if (code == 3) return "Cloudy";
++        if (code == 45 || code == 48) return "Fog";
++        if (code <= 57) return "Drizzle";
++        if (code <= 67) return "Rain";
++        if (code <= 77) return "Snow";
++        if (code <= 82) return "Showers";
++        if (code <= 86) return "Snow showers";
++        return "Thunderstorm";
++    }
++
++    private static String icon(int code, boolean day) {
++        if (code == 0) return day ? "\u2600\uFE0F" : "\uD83C\uDF19";
++        if (code <= 2) return day ? "\u26C5" : "\u2601\uFE0F";
++        if (code == 3) return "\u2601\uFE0F";
++        if (code == 45 || code == 48) return "\uD83C\uDF2B\uFE0F";
++        if (code <= 57 || (code >= 80 && code <= 82)) return "\uD83C\uDF26\uFE0F";
++        if (code <= 67) return "\uD83C\uDF27\uFE0F";
++        if (code <= 77 || code <= 86) return "\uD83C\uDF28\uFE0F";
++        return "\u26C8\uFE0F";
++    }
++
++    private static String request(String url) throws Exception {
++        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
++        c.setConnectTimeout(6000);
++        c.setReadTimeout(8000);
++        c.setRequestProperty("User-Agent", AGENT);
++        try {
++            if (c.getResponseCode() != 200) throw new java.io.IOException("weather " + c.getResponseCode());
++            try (InputStream in = c.getInputStream()) {
++                ByteArrayOutputStream out = new ByteArrayOutputStream();
++                byte[] buf = new byte[8192];
++                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
++                return out.toString("UTF-8");
++            }
++        } finally {
++            c.disconnect();
++        }
++    }
++}
+-- 
+2.53.0
+

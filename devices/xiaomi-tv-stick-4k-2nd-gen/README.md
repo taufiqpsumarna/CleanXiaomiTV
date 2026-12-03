@@ -24,10 +24,19 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
     the rest by use): Netflix, YouTube, Vidio, Xiaomi TV+, TV Hub, Spotify. Change it with
     `tools/tv.py 'printf "%s\n" com.netflix.ninja ... > /sdcard/Android/data/com.rampey.materialtv/files/dock.txt'`,
     then press Home;
-  - **Now Playing controls:** Previous, Play/Pause, Next (Up from the dock lands on Play/Pause, Back returns to
-    the dock);
+  - **Now Playing** appears only while music plays (Spotify, YouTube Music, ...) and fades away two minutes after
+    a pause or when the app ends its session. Previous, Play/Pause, Next (Up from the dock lands on Play/Pause,
+    Back returns to the dock);
   - **synced lyrics** under the song in the Now Playing card, from [LRCLIB](https://lrclib.net) (free, no key):
     only the title, artist, album and length are sent, once per song; a song LRCLIB doesn't know shows none;
+  - **clock** in the system's 12/24-hour choice (Settings > System > Date & time), changing on the minute with
+    a short cross-slide;
+  - **weather under the date** from [Open-Meteo](https://open-meteo.com) (free, no key), refreshed every 30
+    minutes: temperature, air quality (US AQI, icon in the EPA colour) with UV index (WHO colour) and humidity
+    under it, then place, condition and the next rain within 12 hours. The place is `weather.txt` in the app's
+    files folder, `-6.9175,107.6191,Bandung`; without that file, the network's IP location (ipwho.is);
+  - **dock** tiles show only their artwork: no names under them and no playing equaliser;
+  - **All apps** leaves out other home screens' own entries, so CleanYourTV's "Home" is not listed;
   - sizes and focus from Google's [TV design guide](https://developer.android.com/design/ui/tv): TV type scale
     (title 18, body 14), icon buttons 40/56dp scaling 1.1× on focus with one bright fill at a time, the card 7
     of the 12 grid columns (484dp), 48dp side margins.
@@ -40,7 +49,9 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
   `cd ~/material-tv-launcher && ANDROID_HOME=~/android-build/sdk JAVA_HOME=~/android-build/jdk ./build.sh`,
   push `build/material-tv-launcher.apk` with `tools/b64push.py` and `pm install -r`.
   CleanYourTV's cinematic launcher (`com.gathin.tvhome`) stays installed, not as Home: its key helper does the
-  remote buttons. Back to it: `cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity`. To
+  remote buttons. It can't be taken off the Home list over ADB ("Shell cannot change component state"), and
+  uninstalling it would lose the remote buttons, so Material only hides it from All apps. Back to it:
+  `cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity`. To
   reinstall it, from a CleanYourTV checkout: set `latitude` -6.9175 and `longitude` 107.6191 in
   `launcher/app/src/main/res/values/config.xml`, then `tools/docker-build.sh && SKIP_BUILD=1 INPUT_KEY_SERVICE=1
   STOCK_LAUNCHER=com.majnioui.cleanxiaomitv launcher/build-and-install.sh` (it makes itself Home again) and
@@ -74,7 +85,10 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
   from `servers.example.json`. Keep those JSON files out of this repo.
 - **Second accessibility service:** Sleep Timer adds `SleepService` next to the launcher's `InputKeyService`
   in `enabled_accessibility_services`; it only puts the stick to standby when the timer runs out.
-- **Screensaver:** the launcher's clock (`ClockDream`); Google's ambient screensaver is disabled.
+- **Screensaver:** Material's (`settings put secure screensaver_components com.rampey.materialtv/.Screensaver`,
+  since 2026-12-03): top left the clock (bold while lyrics show, a size smaller while music plays), the date and
+  the weather; below, while music plays, the song and its synced lyrics large. The generated wallpaper sits under
+  a dark veil. CleanYourTV's `ClockDream` is no longer used; Google's ambient screensaver is disabled.
 - **DNS:** AdGuard DNS, encrypted (DNS-over-TLS) when it can be, plain AdGuard DNS when it can't. "My Home" uses
   a static IP (192.168.1.13/24, gateway 192.168.1.1) with DNS 1 `94.140.14.14` and DNS 2 `94.140.15.15`, and
   Private DNS is **Automatic**, so Android encrypts to those two servers and falls back to plain DNS on them.
@@ -119,17 +133,22 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
 
 ## Screenshots
 
-Home, with Netflix selected in the dock:
+Home while Spotify plays: clock, date and weather (air quality over UV and humidity), the Now Playing card with
+lyrics, and the dock with TV Hub selected:
 
 ![Home screen](docs/home.png)
 
-The selected tile: 1.1× zoom and an outline, with no glow spilling past it:
+A selected dock tile: 1.1× zoom and an outline; no name or playing mark under the tiles:
 
 ![Selected dock tile](docs/focus.png)
 
-The Apps page (the remote's APPS button):
+The Apps page (the remote's APPS button), without CleanYourTV's "Home":
 
 ![Apps page](docs/apps.png)
+
+The screensaver while music plays: bold clock, date and weather top left, the lyrics large, the wallpaper dimmed:
+
+![Screensaver](docs/screensaver.png)
 
 ## Rebuild or reinstall
 
