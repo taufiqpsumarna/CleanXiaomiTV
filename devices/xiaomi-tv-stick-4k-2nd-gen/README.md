@@ -18,9 +18,11 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
   focused dock app's name large across the top in its colour, position dots, a dock band; greeting, 24-hour
   clock and date top left. Dock: YouTube, Netflix, Vidio, Spotify. Its settings are in `cleanyourtv-theme/`.
   This repo's launcher (weather by the clock, photo of the day) is installed but disabled; `build-and-install.sh`
-  and `theme/` here bring it back. To reinstall the cinematic one, from a CleanYourTV checkout:
-  `tools/docker-build.sh && SKIP_BUILD=1 INPUT_KEY_SERVICE=1 STOCK_LAUNCHER=com.majnioui.cleanxiaomitv
-  launcher/build-and-install.sh`, then `tools/theme.sh <this folder>/cleanyourtv-theme`.
+  and `theme/` here bring it back. To reinstall the cinematic one, from a CleanYourTV checkout: set
+  `latitude` -6.9175 and `longitude` 107.6191 (Bandung, for the time-of-day sky, `sky_intensity` 60) in
+  `launcher/app/src/main/res/values/config.xml`, then `tools/docker-build.sh && SKIP_BUILD=1 INPUT_KEY_SERVICE=1
+  STOCK_LAUNCHER=com.majnioui.cleanxiaomitv launcher/build-and-install.sh` and
+  `tools/theme.sh <this folder>/cleanyourtv-theme`.
 - **Remote buttons** (key helper, `INPUT_KEY_SERVICE=1`): YouTube opens YouTube, Netflix opens Netflix,
   **Prime Video opens Vidio**, **TV (KEYCODE_BUTTON_5) opens Xiaomi TV+**, Apps opens Home. Set in
   `cleanyourtv-theme/config.json` (and `theme/config.json` for this repo's launcher) → `app_keys`.
