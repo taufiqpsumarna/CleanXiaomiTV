@@ -30,6 +30,8 @@ if [ "$WHAT" = all ] || [ "$WHAT" = launcher ]; then
   # The launcher script disables whichever known launcher owns Home (CleanYourTV's com.gathin.tvhome on the first
   # run) and leaves everything alone once Home is already this launcher. INPUT_KEY_SERVICE=1 is needed on every
   # run: Android switches the key helper off on each reinstall.
+  # This launcher was disabled when CleanYourTV's cinematic one took Home; an install alone leaves it disabled.
+  T "pm enable com.majnioui.cleanxiaomitv" || true
   (cd launcher && INPUT_KEY_SERVICE=1 ./build-and-install.sh)
   tools/theme.sh "$HERE/theme"
   # Google's ambient screensaver (dreamx) is disabled on this stick, so the launcher's clock takes its place.

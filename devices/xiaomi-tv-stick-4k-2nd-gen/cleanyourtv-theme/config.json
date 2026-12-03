@@ -1,0 +1,20 @@
+{
+  "dock_apps": [
+    "com.google.android.youtube.tv",
+    "com.netflix.ninja",
+    "com.vidio.android.tv",
+    "com.spotify.tv.android"
+  ],
+  "app_keys": [
+    "KEYCODE_BUTTON_3:com.google.android.youtube.tv",
+    "KEYCODE_BUTTON_6:com.netflix.ninja",
+    "KEYCODE_BUTTON_7:com.vidio.android.tv"
+  ],
+  "cinematic_home": true,
+  "cinematic_dots": true,
+  "dock_title": true,
+  "clock_format": "24",
+  "date_below_clock": true,
+  "show_inputs_pill": false,
+  "module_cards": true
+}

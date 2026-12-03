@@ -14,9 +14,13 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
 
 ## What is on the stick now
 
-- **Home screen:** the CleanXiaomiTV launcher (`com.majnioui.cleanxiaomitv`): photo of the day behind it,
-  Bandung weather by the clock, the date beside it, now playing for Spotify. Dock: YouTube, Netflix, Vidio,
-  Spotify; press Down for all apps. Prayer times and athkar are off (`theme/config.json`).
+- **Home screen:** CleanYourTV's launcher (`com.gathin.tvhome`) with its Google-TV-style cinematic layout: the
+  focused dock app's name large across the top in its colour, position dots, a dock band; greeting, 24-hour
+  clock and date top left. Dock: YouTube, Netflix, Vidio, Spotify. Its settings are in `cleanyourtv-theme/`.
+  This repo's launcher (weather by the clock, photo of the day) is installed but disabled; `build-and-install.sh`
+  and `theme/` here bring it back. To reinstall the cinematic one, from a CleanYourTV checkout:
+  `tools/docker-build.sh && SKIP_BUILD=1 INPUT_KEY_SERVICE=1 STOCK_LAUNCHER=com.majnioui.cleanxiaomitv
+  launcher/build-and-install.sh`, then `tools/theme.sh <this folder>/cleanyourtv-theme`.
 - **Remote buttons** (key helper, `INPUT_KEY_SERVICE=1`): YouTube opens YouTube, Netflix opens Netflix,
   **Prime Video opens Vidio**, Apps opens Home. Set in `theme/config.json` → `app_keys`.
 - **Cards:** Weather from `modules/`. Channels, WeTV, Vision+ and Disney+ were uninstalled on 2026-12-03 (live TV

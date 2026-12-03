@@ -18,7 +18,7 @@ STOCK=com.google.android.apps.tv.launcherx
 # that state factory-reset a MiTV-MOEU0. One package per call: chained pm commands can stop silently.
 T "pm enable $STOCK"
 grep -vE '^\s*(#|$)' "$HERE/debloat.txt" | sed -E 's/\s+#.*$//' | while read -r p; do
-  [ "$p" = com.gathin.tvhome ] && continue   # a sideloaded launcher, not part of the stock firmware
+  [ "$p" = com.majnioui.cleanxiaomitv ] && continue   # a sideloaded launcher, not part of the stock firmware
   T "pm enable $p" </dev/null
 done
 T "cmd package set-home-activity --user 0 \$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME $STOCK | tail -n 1)"

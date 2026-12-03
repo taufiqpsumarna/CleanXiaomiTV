@@ -36,4 +36,4 @@ com.google.android.apps.tv.dreamx      # Google ambient screensaver, owner's cho
 # Batch 3: setup wizard FIRST, then the stock launcher, only once the new launcher owns Home
 com.google.android.tungsten.setupwraith
 com.google.android.apps.tv.launcherx
-com.gathin.tvhome                      # CleanYourTV's launcher, used 2026-12-03 before this repo's took over
+com.majnioui.cleanxiaomitv             # this repo's launcher: replaced by CleanYourTV's cinematic one on 2026-12-03 (README)
