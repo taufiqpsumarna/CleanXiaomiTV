@@ -71,6 +71,25 @@ Launcher
   bar, the ends of the top bar don't fall through to tiles. Remember the last focused tile.
 - Keep it light: the TV has about 1 GB of RAM. No blur, no video, no network polling.
 
+Performance
+- Measure before and after at a similar uptime: `dumpsys meminfo` (Free/Used RAM, ZRAM), `dumpsys gfxinfo
+  <launcher>` while moving along the dock (janky %, 90th percentile), and `top` with Home idle. Anything on
+  Home above a few % CPU while nothing moves is a bug: an animation running every frame (a drifting backdrop,
+  a 60 fps screensaver) keeps the launcher, surfaceflinger and the compositor busy. Make it still.
+- Precompile: `dumpsys package dexopt` often shows every app at `status=verify`, because the TV is never idle
+  long enough for Android's nightly compile. Run `pm bg-dexopt-job` detached (it outlasts a 2-minute shell
+  call), then `cmd package compile -m speed -f <pkg>` for the launcher, its key helper and daily apps still at
+  `verify`. Debuggable apps can't be compiled.
+- Background: `cmd appops set <pkg> RUN_IN_BACKGROUND ignore` for video apps only. Never for music apps
+  (playback stops when you leave them), YouTube (casting), the keyboard, accessibility services, or
+  schedulers. Ask me before restricting the Play Store: it stops automatic updates.
+- `settings put global wifi_scan_always_enabled 0` and `ble_scan_always_enabled 0` (location scans a TV
+  doesn't use). System animation scales 0.5, or the launcher's own animations off.
+- Leave memory to Android: no cached-process cap (`max_cached_processes`, Developer options' background
+  process limit), no RAM cleaners or app killers; they only cause cold starts. Don't turn off captive-portal
+  checks, the package verifier or wake locks for speed: they don't make a TV faster, and wake locks keep
+  video playing with the screen on.
+
 Verify
 - After each change, inject remote key presses over ADB, take a screenshot from the TV and look at it.
   Fix what you see before moving on.
