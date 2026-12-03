@@ -33,8 +33,10 @@ T "settings delete secure screensaver_components"
 
 if [ "${1:-}" = --remove-apps ]; then
   # Sleep Timer's SleepService out of the accessibility list first, keeping the others (as its --uninstall does).
+  # Android may store it in the full or the short form (the stick has the short one), so drop both.
   SVC=io.github.luyzfernando08.sleeptimer/io.github.luyzfernando08.sleeptimer.SleepService
-  T "s=\$(settings get secure enabled_accessibility_services); s=\$(echo \":\$s:\" | sed 's#:$SVC:#:#; s#^:##; s#:\$##'); if [ -z \"\$s\" ]; then settings delete secure enabled_accessibility_services; else settings put secure enabled_accessibility_services \$s; fi"
+  SVC_SHORT=io.github.luyzfernando08.sleeptimer/.SleepService
+  T "s=\$(settings get secure enabled_accessibility_services); s=\$(echo \":\$s:\" | sed 's#:$SVC:#:#; s#:$SVC_SHORT:#:#; s#^:##; s#:\$##'); if [ -z \"\$s\" ]; then settings delete secure enabled_accessibility_services; else settings put secure enabled_accessibility_services \$s; fi"
   for p in com.majnioui.cleanxiaomitv com.majnioui.tv.weather com.majnioui.tv.channels \
            io.github.maxhayim.tvhub com.gathin.tvhome \
            io.github.luyzfernando08.sleeptimer io.github.maxhayim.quiethours com.gathin.btconnect \
