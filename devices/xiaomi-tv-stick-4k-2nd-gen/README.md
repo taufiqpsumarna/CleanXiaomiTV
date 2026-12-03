@@ -32,6 +32,18 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
   `https://raw.githubusercontent.com/dhasap/dhanytv/main/dhanytv-ott.m3u`; its header names dhanytv's XMLTV
   guide, so the guide comes with it. TV Hub plays HLS only (no DASH, no DRM), hence the OTT variant. Many
   entries are unofficial restreams; only watch what you are allowed to.
+- **CleanYourTV add-ons** (from CleanYourTV's `addons/`, installed 2026-12-03): Sleep Timer
+  (`io.github.luyzfernando08.sleeptimer`), Quiet Hours (`io.github.maxhayim.quiethours`), Bluetooth Connect
+  (`com.gathin.btconnect`), Ad Blocking (`io.github.maxhayim.adblocking`), Smart Home
+  (`io.github.maxhayim.smarthome`) and Releases (`dev.mpauwels.releases`). Ad Blocking, Smart Home and Releases
+  are installed unconfigured (no server on this network) and open their own setup screen. To set them up later:
+  Ad Blocking: open the app, or `addons/ad-blocking/install.sh <json>` with
+  `{"kind": "adguard"|"pihole", "url": ...}`; it needs a Pi-hole or AdGuard Home on the LAN and does not work
+  with the public AdGuard DNS below. Smart Home: `addons/smart-home/install.sh <json>` with
+  `{"url": ..., "token": ...}`. Releases: `addons/releases/setup.sh` with a `servers.json` made from
+  `servers.example.json`. Keep those JSON files out of this repo.
+- **Second accessibility service:** Sleep Timer adds `SleepService` next to the launcher's `InputKeyService`
+  in `enabled_accessibility_services`; it only puts the stick to standby when the timer runs out.
 - **Screensaver:** the launcher's clock (`ClockDream`); Google's ambient screensaver is disabled.
 - **DNS:** AdGuard Private DNS (`dns.adguard-dns.com`), blocks ads and trackers in most apps, not YouTube ads.
 - **Kept on purpose:** YouTube, Netflix and its sign-in helper (`com.netflix.tokenmanager`), Xiaomi TV+
@@ -60,6 +72,25 @@ TV_HOST=<stick ip> tools/venv/bin/python -I tools/tv.py 'pm install -r /data/loc
 
 The debug key differs between machines; an update built elsewhere needs `pm uninstall io.github.maxhayim.tvhub`
 first, and its sources are then added again (Sources > Add a source > M3U playlist).
+
+The add-ons also live in the CleanYourTV checkout and build natively with JDK 17 and SDK 34. Sleep Timer and
+Releases need a `local.properties` with `sdk.dir=<sdk path>` first. As installed on 2026-12-03:
+
+```bash
+cd ~/cleanyourtv
+export TV_HOST=<stick ip> JAVA_HOME=$HOME/android-build/jdk ANDROID_HOME=$HOME/android-build/sdk
+export PATH=$JAVA_HOME/bin:$PATH
+addons/sleep-timer/build-and-install.sh
+addons/quiet-hours/install.sh
+addons/bluetooth-connect/install.sh
+addons/ad-blocking/install.sh          # add a config JSON to set the server
+addons/smart-home/install.sh           # add a config JSON to set Home Assistant
+(cd addons/releases && ./gradlew assembleRelease -q --console=plain)
+tools/venv/bin/python -I tools/b64push.py addons/releases/app/build/outputs/apk/release/app-release.apk /data/local/tmp/addon.apk
+tools/venv/bin/python -I tools/tv.py 'pm install -r /data/local/tmp/addon.apk; rm -f /data/local/tmp/addon.apk'
+```
+
+They are signed with this machine's debug key; an update built elsewhere needs `pm uninstall <package>` first.
 
 ## Undo everything
 
