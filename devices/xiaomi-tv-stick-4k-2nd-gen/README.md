@@ -15,12 +15,24 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
 ## What is on the stick now
 
 - **Home screen:** [Material TV Launcher](https://github.com/0xRampey/material-tv-launcher) v0.1.5
-  (`com.rampey.materialtv`, since 2026-12-03): the six most-used apps, colours from the focused app, Now
-  Playing, an All apps page. Built from `~/material-tv-launcher`, branch `afmu1-apps-key`, with two local
-  patches: the action `com.rampey.materialtv.action.SHOW_APPS` opens the All apps page (for the remote's APPS
-  button), and the **Ask** tab opens Google Assistant (`ACTION_ASSIST`) while no Gemini key is set. Gemini voice
-  is off, and the remote's Assistant button stays Google Assistant (`voice_interaction_service` is katniss).
+  (`com.rampey.materialtv`, since 2026-12-03): a dock of six apps, colours from the focused app, Now Playing,
+  an All apps page. Built from `~/material-tv-launcher`, branch `afmu1-apps-key`, with local patches:
+  - the action `com.rampey.materialtv.action.SHOW_APPS` opens All apps (for the remote's APPS button);
+  - the **Ask** tab opens Google Assistant (`ACTION_ASSIST`) while no Gemini key is set; Gemini voice is off and
+    the remote's Assistant button stays Google Assistant (`voice_interaction_service` is katniss);
+  - **fixed dock order** from `dock.txt` in the app's files folder, one package per line (apps not listed fill
+    the rest by use): Netflix, YouTube, Vidio, Xiaomi TV+, TV Hub, Spotify. Change it with
+    `tools/tv.py 'printf "%s\n" com.netflix.ninja ... > /sdcard/Android/data/com.rampey.materialtv/files/dock.txt'`,
+    then press Home;
+  - **Now Playing controls:** Previous, Play/Pause, Next (Up from the dock lands on Play/Pause, Back returns to
+    the dock);
+  - **synced lyrics** under the song in the Now Playing card, from [LRCLIB](https://lrclib.net) (free, no key):
+    only the title, artist, album and length are sent, once per song; a song LRCLIB doesn't know shows none;
+  - sizes and focus from Google's [TV design guide](https://developer.android.com/design/ui/tv): TV type scale
+    (title 18, body 14), icon buttons 40/56dp scaling 1.1× on focus with one bright fill at a time, the card 7
+    of the 12 grid columns (484dp), 48dp side margins.
   Signed with this machine's debug key, so an official release needs `pm uninstall com.rampey.materialtv` first.
+  A theme push (`tools/theme.sh`) brings the cinematic launcher to the front once; press Home to get back.
   Installed without its `HomeKeyService` (CleanYourTV's key helper owns the Home button, see below); set as Home
   with `cmd package set-home-activity --user 0 com.rampey.materialtv/.HomeActivity`, plus notification access
   (`cmd notification allow_listener com.rampey.materialtv/com.rampey.materialtv.MediaListener`) and usage access
@@ -39,7 +51,8 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
   its Settings app, which ignores it), a Home tap goes Home, and **holding Home for half a second mutes /
   unmutes**. Set in `cleanyourtv-theme/config.json` → `app_keys` (`"hold:KEYCODE_HOME:mute"`). A hold can be
   longer with `@<ms>` (`"...:mute@3000"`): a CleanYourTV patch, commit `6789c3b8` in `~/cleanyourtv`, not
-  upstream.
+  upstream. **Power can't be remapped:** the system handles it before any accessibility service sees it
+  (holding it puts the stick to sleep), so a Power-hold shortcut to Sleep Timer is not possible without root.
 - **Refresh rate stays at 60 Hz:** Display & Sound > Match content frame rate is **Never**
   (`settings put secure match_content_frame_rate 0`, was 2 "Always"), so video no longer switches the output to
   24/25/50 Hz. The resolution choice (1080p60 now) is untouched.
