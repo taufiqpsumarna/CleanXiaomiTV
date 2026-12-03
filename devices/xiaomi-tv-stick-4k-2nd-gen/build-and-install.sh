@@ -4,7 +4,7 @@
 #             YouTube / Netflix / Prime Video (opens Vidio) / Apps buttons, this stick's theme overlay (dock,
 #             prayer and athkar off) and the launcher's clock screensaver; the launcher script also reapplies
 #             AdGuard Private DNS (PRIVATE_DNS=off skips it)
-#   apps      the Weather and Channels apps from modules/ (Prayer Times is not used on this stick)
+#   apps      the Weather app from modules/ (Prayer Times and Channels are not used on this stick; TV Hub covers live TV)
 #   all       both (default)
 # Needs ADB on (Developer options) and the "Allow USB debugging?" prompt accepted once.
 #
@@ -37,8 +37,8 @@ if [ "$WHAT" = all ] || [ "$WHAT" = launcher ]; then
 fi
 
 if [ "$WHAT" = all ] || [ "$WHAT" = apps ]; then
-  (cd modules && ./gradlew --no-daemon -q :weather:assembleRelease :channels:assembleRelease)
-  for m in weather channels; do
+  (cd modules && ./gradlew --no-daemon -q :weather:assembleRelease)
+  for m in weather; do
     install_apk "modules/$m/build/outputs/apk/release/$m-release.apk"
   done
 fi

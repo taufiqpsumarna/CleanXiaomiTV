@@ -19,7 +19,8 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
   Spotify; press Down for all apps. Prayer times and athkar are off (`theme/config.json`).
 - **Remote buttons** (key helper, `INPUT_KEY_SERVICE=1`): YouTube opens YouTube, Netflix opens Netflix,
   **Prime Video opens Vidio**, Apps opens Home. Set in `theme/config.json` → `app_keys`.
-- **Cards:** Weather and Channels from `modules/`.
+- **Cards:** Weather from `modules/`. Channels, WeTV, Vision+ and Disney+ were uninstalled on 2026-12-03 (live TV
+  is in TV Hub).
 - **TV Hub** (`io.github.maxhayim.tvhub`, from CleanYourTV's `addons/tv-hub`) with dhanytv's HLS-only playlist
   `https://raw.githubusercontent.com/dhasap/dhanytv/main/dhanytv-ott.m3u`; its header names dhanytv's XMLTV
   guide, so the guide comes with it. TV Hub plays HLS only (no DASH, no DRM), hence the OTT variant. Many
