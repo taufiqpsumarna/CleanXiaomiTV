@@ -121,15 +121,15 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
 
 Home, with Netflix selected in the dock:
 
-![Home screen](screenshots/home.png)
+![Home screen](docs/home.png)
 
 The selected tile: 1.1× zoom and an outline, with no glow spilling past it:
 
-![Selected dock tile](screenshots/focus.png)
+![Selected dock tile](docs/focus.png)
 
 The Apps page (the remote's APPS button):
 
-![Apps page](screenshots/apps.png)
+![Apps page](docs/apps.png)
 
 ## Rebuild or reinstall
 
