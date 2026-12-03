@@ -19,7 +19,7 @@ com.android.federatedcompute.services
 # Batch 2: PatchWall / Mi Home tab, content rows, promos, auto-installs, preloaded apps
 com.mitv.tvhome.atv
 com.mitv.tvhome.michannel
-com.mitv.tvhome.mitvplus
+# com.mitv.tvhome.mitvplus             # Xiaomi TV+: kept by owner's choice (re-enabled 2026-12-03)
 com.mitv.tvhome.oemtab
 com.xm.webcontent                      # Xiaomi promo web pages
 android.autoinstalls.config.soc.amlogic # Amlogic partner auto-installs

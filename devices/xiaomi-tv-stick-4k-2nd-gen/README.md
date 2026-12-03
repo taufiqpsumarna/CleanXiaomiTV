@@ -22,7 +22,8 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
   `tools/docker-build.sh && SKIP_BUILD=1 INPUT_KEY_SERVICE=1 STOCK_LAUNCHER=com.majnioui.cleanxiaomitv
   launcher/build-and-install.sh`, then `tools/theme.sh <this folder>/cleanyourtv-theme`.
 - **Remote buttons** (key helper, `INPUT_KEY_SERVICE=1`): YouTube opens YouTube, Netflix opens Netflix,
-  **Prime Video opens Vidio**, Apps opens Home. Set in `theme/config.json` → `app_keys`.
+  **Prime Video opens Vidio**, **TV (KEYCODE_BUTTON_5) opens Xiaomi TV+**, Apps opens Home. Set in
+  `cleanyourtv-theme/config.json` (and `theme/config.json` for this repo's launcher) → `app_keys`.
 - **Cards:** Weather from `modules/`. Channels, WeTV, Vision+ and Disney+ were uninstalled on 2026-12-03 (live TV
   is in TV Hub).
 - **TV Hub** (`io.github.maxhayim.tvhub`, from CleanYourTV's `addons/tv-hub`) with dhanytv's HLS-only playlist
@@ -31,10 +32,11 @@ up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
   entries are unofficial restreams; only watch what you are allowed to.
 - **Screensaver:** the launcher's clock (`ClockDream`); Google's ambient screensaver is disabled.
 - **DNS:** AdGuard Private DNS (`dns.adguard-dns.com`), blocks ads and trackers in most apps, not YouTube ads.
-- **Kept on purpose:** YouTube, Netflix and its sign-in helper (`com.netflix.tokenmanager`), Google Assistant,
-  Chromecast, Miracast / Mi screen share / Mi Connect, the phone remote, firmware updates, Play Store and Play
-  Services, and all apps you installed yourself.
-- **Disabled:** 26 packages, listed with reasons in `debloat.txt` here.
+- **Kept on purpose:** YouTube, Netflix and its sign-in helper (`com.netflix.tokenmanager`), Xiaomi TV+
+  (`com.mitv.tvhome.mitvplus`, re-enabled 2026-12-03), Google Assistant, Chromecast, Miracast / Mi screen
+  share / Mi Connect, the phone remote, firmware updates, Play Store and Play Services, and all apps you
+  installed yourself.
+- **Disabled:** 25 packages, listed with reasons in `debloat.txt` here.
 - **ADB is left on** (USB debugging, port 5555), at the owner's request. `ro.adb.secure` is `1`, so a new
   computer still needs the on-screen "Allow" prompt, but switch debugging off when you don't need it.
 
