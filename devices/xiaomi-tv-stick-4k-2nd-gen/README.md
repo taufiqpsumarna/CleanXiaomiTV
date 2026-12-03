@@ -12,6 +12,27 @@ Everything was **disabled, not uninstalled**. A snapshot of the stick (package l
 owners, Home candidates) taken before any change is in `backup-afmu1/` of the CleanYourTV checkout it was set
 up from (`~/cleanyourtv/backup-afmu1/`, not committed: it holds the serial).
 
+## Device
+
+| | |
+|---|---|
+| Model | Xiaomi TV Stick 4K 2nd gen, `MiTV-AFMU1` (device `twilight`) |
+| SoC | Amlogic S905X5M (platform `s7d`), 4 × ARMv8 cores; apps run 32-bit (`armeabi-v7a`) |
+| GPU | OpenGL ES 3.2 |
+| RAM | 2 GB (1.9 GB usable) |
+| Storage | 8 GB eMMC, about 4 GB for apps (`/data`) |
+| OS | Google TV, Android 14 (SDK 34), firmware `UKG3.250826.001.V816.0.12.0.UZFAATK`, security patch 2026-09-01 |
+| Output | HDMI, 1080p at 60 Hz on a 1080p monitor (up to 4K/60 on a 4K screen), UI density 320 dpi |
+
+## Display settings
+
+Display & Sound on the stick, checked 2026-12-03:
+
+- **Resolution** 1080p (60 Hz), saved as the preferred mode; **Match content frame rate** Never, so it stays at
+  60 Hz for video too.
+- **Color format** RGB 12-bit (Dynamic range and color format).
+- **AISR** (Amlogic AI super resolution, upscales lower-resolution video) **on**, turned on 2026-12-03.
+
 ## What is on the stick now
 
 - **Home screen:** [Material TV Launcher](https://github.com/0xRampey/material-tv-launcher) v0.1.5
