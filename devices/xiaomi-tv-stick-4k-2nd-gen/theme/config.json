@@ -1,0 +1,17 @@
+{
+  "dock_apps": [
+    "com.google.android.youtube.tv",
+    "com.netflix.ninja",
+    "com.vidio.android.tv",
+    "com.spotify.tv.android"
+  ],
+  "columns": 4,
+  "app_keys": [
+    "KEYCODE_BUTTON_3:com.google.android.youtube.tv",
+    "KEYCODE_BUTTON_6:com.netflix.ninja",
+    "KEYCODE_BUTTON_7:com.vidio.android.tv"
+  ],
+  "home_prayer": false,
+  "dream_prayer": false,
+  "dream_athkar": false
+}
