@@ -45,8 +45,8 @@ Display & Sound on the stick, checked 2026-12-03:
     the rest by use): Netflix, YouTube, Vidio, Xiaomi TV+, TV Hub, Spotify. Change it with
     `tools/tv.py 'printf "%s\n" com.netflix.ninja ... > /sdcard/Android/data/com.rampey.materialtv/files/dock.txt'`,
     then press Home;
-  - **Now Playing** appears only while music plays (Spotify, YouTube Music, ...) and fades away two minutes after
-    a pause or when the app ends its session. Previous, Play/Pause, Next (Up from the dock lands on Play/Pause,
+  - **Now Playing** appears while a music app (Spotify, YouTube Music, ...) is playing or paused, and fades away
+    when the app ends its session. Previous, Play/Pause, Next (Up from the dock lands on Play/Pause,
     Back returns to the dock);
   - **synced lyrics** under the song in the Now Playing card, from [LRCLIB](https://lrclib.net) (free, no key):
     only the title, artist, album and length are sent, once per song; a song LRCLIB doesn't know shows none;
