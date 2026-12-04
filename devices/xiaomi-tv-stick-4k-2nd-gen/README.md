@@ -326,6 +326,38 @@ Turn it off: Settings > Network & Internet > My Home > IP settings > **DHCP** (t
 Private DNS stays Automatic. `devices/xiaomi-tv-stick-4k-2nd-gen/build-and-install.sh` leaves DNS alone
 (`PRIVATE_DNS=off`), so a rebuild does not put hostname mode back.
 
+## Offline voice typing
+
+Checked 2026-12-04. Voice typing in a text field goes through Google's speech service
+(`com.google.android.tts`, `GoogleTTSRecognitionService`), the system's speech recognizer; Gboard TV's mic uses
+it (hold the remote's mic key while a text field has focus). The remote's **Assistant** button is something
+else: it opens Google Assistant (`katniss`), which works online only.
+
+**Download an offline language pack:**
+`tools/tv.py 'am start -a com.google.recognition.action.DOWNLOAD_LANGUAGE --es android.speech.extra.LANGUAGE en-US'`
+(or `id-ID`). A "Download ... update" dialog opens: press D-pad **Right** twice to focus **Download**, then **OK**.
+The dialog shows up even when the pack is already there; `logcat` then has `LPRequestClient` saying "already
+installed". The language-pack settings screen (`SettingsActivity`) is not exported, so ADB cannot open it.
+Installed now: **en-US** v3072 (about 62 MB) and **id-ID** v3059 (about 38 MB).
+
+- **English works offline.** With the internet cut, the online request failed (`GRPC_ERROR 14`, `onFallback`)
+  and the offline en-US pack (SODA) produced the text.
+- **Indonesian works online only.** Gboard has Indonesian added (Gboard Settings > Languages; turn off **Use
+  system languages** first). The globe key, 4th on the bottom row, switches languages; in Indonesian the hint
+  reads "Tekan lama 🎤 untuk berbicara". Gboard asks for the old locale code `in`, the speech service logs
+  "Returning no LP, as MDD does not support locale: id" and falls back to online recognition, so the installed
+  id-ID pack is never used. No ADB fix is known. Offline Indonesian would need a different recognizer (for
+  example Whisper through sherpa-onnx); that has not been done.
+- **`android.speech.action.RECOGNIZE_SPEECH` can't be tested with `am start`**: the caller has to use
+  `startActivityForResult`.
+- **Testing without internet:** point Private DNS at a name that doesn't exist, which keeps ADB on the local
+  network:
+  `tools/tv.py 'settings put global private_dns_specifier offline.invalid; settings put global private_dns_mode hostname'`.
+  Connections that are already open stay up, so a result can still come from online; check `logcat` for the
+  fallback. Undo with `settings put global private_dns_mode opportunistic` and put the previous
+  `private_dns_specifier` back (read it first with `settings get global private_dns_specifier`).
+- **Current state:** Private DNS is back to Automatic; the speech recognizer was not changed.
+
 ## Notes from this stick
 
 - **Nothing was disabled by the firmware** before the cleanup (`pm list packages -d` was empty), unlike the
